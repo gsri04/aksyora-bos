@@ -93,7 +93,7 @@ router.get('/leave/policies', requireWorkspacePermission('hr.leave.read'), async
   return res.json({data:result.rows});
  }catch(error){return next(error);}
 });
-router.put('/leave/policies/:leaveType', requireWorkspacePermission('hr.leave.manage'), async(req,res,next)=>{
+router.put('/leave/policies/:leaveType', requireWorkspacePermission('hr.leave.policies.manage'), async(req,res,next)=>{
  const leaveType=String(req.params.leaveType||'');
  const entitlement=Number(req.body?.annualEntitlement);
  const carry=Number(req.body?.carryForwardLimit??0);
@@ -127,10 +127,10 @@ router.get('/leave/balances', requireWorkspacePermission('hr.leave.read'), async
       GROUP BY l.employee_id,l.leave_type
     )
     SELECT p.id AS "employeeId",p.employee_number AS "employeeNumber",p.first_name AS "firstName",p.last_name AS "lastName",
-      t.leave_type AS "leaveType",COALESCE(pol.annual_entitlement,0)::numeric(7,2) AS "annualEntitlement",
+      t.leave_type AS "leaveType",(CASE WHEN COALESCE(pol.is_active,FALSE) THEN COALESCE(pol.annual_entitlement,0) ELSE 0 END)::numeric(7,2) AS "annualEntitlement",
       COALESCE(pol.carry_forward_limit,0)::numeric(7,2) AS "carryForwardLimit",
       COALESCE(u.used,0)::numeric(7,2) AS "used",
-      GREATEST(COALESCE(pol.annual_entitlement,0)-COALESCE(u.used,0),0)::numeric(7,2) AS "remaining",
+      GREATEST((CASE WHEN COALESCE(pol.is_active,FALSE) THEN COALESCE(pol.annual_entitlement,0) ELSE 0 END)-COALESCE(u.used,0),0)::numeric(7,2) AS "remaining",
       COALESCE(pol.is_active,FALSE) AS "policyActive"
     FROM people p CROSS JOIN types t
     LEFT JOIN hr_leave_policies pol ON pol.workspace_id=$1 AND pol.leave_type=t.leave_type
