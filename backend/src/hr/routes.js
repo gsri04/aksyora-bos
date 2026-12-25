@@ -93,9 +93,9 @@ router.patch('/employees/:id', requireWorkspacePermission('hr.employees.update')
   const validStatuses = ['active', 'probation', 'on_leave', 'notice_period', 'inactive'];
   if (!firstName || !lastName || !employeeNumber || !jobTitle ||
       [firstName, lastName, employeeNumber, jobTitle].some((v) => v.length > 100) ||
-      (workEmail && (workEmail.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(workEmail))) ||
+      (workEmail && (workEmail.length > 254 || !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(workEmail))) ||
       !validTypes.includes(employmentType) || !validStatuses.includes(employmentStatus) ||
-      (dateOfJoining && !/^\\d{4}-\\d{2}-\\d{2}$/.test(dateOfJoining))) {
+      (dateOfJoining && !/^\d{4}-\d{2}-\d{2}$/.test(dateOfJoining))) {
     return res.status(400).json({ error: { code: 'INVALID_EMPLOYEE', message: 'Check the required employee fields and allowed employment values.' } });
   }
   try {
@@ -129,7 +129,7 @@ router.patch('/employees/:id/exit', requireWorkspacePermission('hr.employees.upd
   const exitDate = req.body?.exitDate;
   const exitType = String(req.body?.exitType || '');
   const exitReason = req.body?.exitReason ? String(req.body.exitReason).trim() : null;
-  if (typeof exitDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(exitDate) ||
+  if (typeof exitDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(exitDate) ||
       !['resignation','termination','retirement','contract_end','other'].includes(exitType) ||
       (exitReason && exitReason.length > 1000)) {
     return res.status(400).json({ error: { code: 'INVALID_EXIT_RECORD', message: 'Provide a valid exit date, exit type and optional reason.' } });
