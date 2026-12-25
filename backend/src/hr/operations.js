@@ -109,6 +109,21 @@ router.post('/payroll/periods', requireWorkspacePermission('hr.payroll.manage'),
   return res.status(201).json({data:result.rows[0]});
  }catch(error){if(error.code==='23505')return res.status(409).json({error:{code:'PAYROLL_PERIOD_EXISTS',message:'A payroll period for these dates already exists.'}});return next(error);}
 });
+router.patch('/payroll/periods/:id/review-status', requireWorkspacePermission('hr.payroll.manage'), async(req,res,next)=>{
+ const nextStatus=String(req.body?.status||'');
+ if(!['draft','review'].includes(nextStatus))return res.status(400).json({error:{code:'INVALID_PAYROLL_STATUS',message:'Payroll can only be moved between draft and review here.'}});
+ try{
+  const result=await pool.query(
+   `UPDATE hr_payroll_periods SET status=$3,updated_at=now()
+    WHERE workspace_id=$1 AND id=$2
+      AND (($3='review' AND status='draft') OR ($3='draft' AND status='review'))
+    RETURNING id,status,period_start AS "periodStart",period_end AS "periodEnd"`,
+   [req.auth.workspaceId,req.params.id,nextStatus]);
+  if(!result.rowCount)return res.status(409).json({error:{code:'PAYROLL_TRANSITION_NOT_ALLOWED',message:'Only draft periods can be submitted for review, and only review periods can be returned to draft.'}});
+  await audit(req,'hr.payroll.period.status','payroll_period',req.params.id);
+  return res.json({data:result.rows[0]});
+ }catch(error){return next(error);}
+});
 router.get('/payroll/periods/:id/entries', requireWorkspacePermission('hr.payroll.read'), async(req,res,next)=>{
  try{
   const period=await pool.query(
