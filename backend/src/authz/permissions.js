@@ -1,7 +1,7 @@
 const ROLE_PERMISSIONS = Object.freeze({
-  owner: ['workspace.read', 'workspace.settings.manage', 'members.read', 'members.invite', 'members.roles.manage', 'audit.read', 'modules.read', 'modules.manage'],
-  admin: ['workspace.read', 'workspace.settings.manage', 'members.read', 'members.invite', 'members.roles.manage', 'audit.read', 'modules.read', 'modules.manage'],
-  manager: ['workspace.read', 'members.read', 'modules.read'],
+  owner: ['workspace.read', 'workspace.settings.manage', 'members.read', 'members.invite', 'members.roles.manage', 'audit.read', 'modules.read', 'modules.manage', 'hr.employees.read', 'hr.employees.create', 'hr.employees.update', 'hr.departments.manage'],
+  admin: ['workspace.read', 'workspace.settings.manage', 'members.read', 'members.invite', 'members.roles.manage', 'audit.read', 'modules.read', 'modules.manage', 'hr.employees.read', 'hr.employees.create', 'hr.employees.update', 'hr.departments.manage'],
+  manager: ['workspace.read', 'members.read', 'modules.read', 'hr.employees.read'],
   employee: ['workspace.read', 'modules.read']
 });
 
