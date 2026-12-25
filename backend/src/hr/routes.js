@@ -16,6 +16,8 @@ router.get('/employees', requireWorkspacePermission('hr.employees.read'), async 
               e.employment_type AS "employmentType",
               e.employment_status AS "employmentStatus",
               e.date_of_joining AS "dateOfJoining",
+              e.exit_date AS "exitDate", e.exit_type AS "exitType",
+              e.exit_reason AS "exitReason", e.exit_recorded_at AS "exitRecordedAt",
               d.id AS "departmentId", d.name AS department
        FROM hr_employees e
        LEFT JOIN hr_departments d
@@ -121,6 +123,35 @@ router.patch('/employees/:id', requireWorkspacePermission('hr.employees.update')
     if (error.code === '23503') return res.status(400).json({ error: { code: 'INVALID_DEPARTMENT', message: 'The selected department is not in this workspace.' } });
     return next(error);
   }
+});
+
+router.patch('/employees/:id/exit', requireWorkspacePermission('hr.employees.update'), async (req, res, next) => {
+  const exitDate = req.body?.exitDate;
+  const exitType = String(req.body?.exitType || '');
+  const exitReason = req.body?.exitReason ? String(req.body.exitReason).trim() : null;
+  if (typeof exitDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(exitDate) ||
+      !['resignation','termination','retirement','contract_end','other'].includes(exitType) ||
+      (exitReason && exitReason.length > 1000)) {
+    return res.status(400).json({ error: { code: 'INVALID_EXIT_RECORD', message: 'Provide a valid exit date, exit type and optional reason.' } });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE hr_employees
+       SET employment_status='inactive', exit_date=$3, exit_type=$4, exit_reason=$5,
+           exit_recorded_at=now(), exit_recorded_by_membership_id=$6, updated_at=now()
+       WHERE workspace_id=$1 AND id=$2 AND employment_status <> 'inactive'
+       RETURNING id, employee_number AS "employeeNumber", employment_status AS "employmentStatus",
+                 exit_date AS "exitDate", exit_type AS "exitType", exit_reason AS "exitReason",
+                 exit_recorded_at AS "exitRecordedAt"`,
+      [req.auth.workspaceId, req.params.id, exitDate, exitType, exitReason, req.auth.membershipId]
+    );
+    if (!result.rowCount) return res.status(409).json({ error: { code: 'EMPLOYEE_NOT_ACTIVE', message: 'Employee was not found or already has an exit record.' } });
+    await pool.query(
+      'INSERT INTO security_audit_events(workspace_id, actor_user_id, action, target_type, target_id) VALUES ($1,$2,$3,$4,$5)',
+      [req.auth.workspaceId, req.auth.userId, 'hr.employee.exit.record', 'employee', result.rows[0].id]
+    );
+    return res.json({ data: result.rows[0] });
+  } catch (error) { return next(error); }
 });
 
 router.get('/departments', requireWorkspacePermission('hr.employees.read'), async (req, res, next) => {
