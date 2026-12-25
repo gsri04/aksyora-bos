@@ -27,7 +27,7 @@ function newSessionToken() {
 async function issueSession(client, userId) {
   const token = newSessionToken();
   await client.query(
-    'INSERT INTO auth_sessions(user_id, token_hash, expires_at) VALUES ($1, $2, now() + ($3 || \' days\')::interval)',
+    'INSERT INTO auth_sessions(user_id, token_hash, expires_at) VALUES ($1, $2, now() + ($3 * interval '1 day'))',
     [userId, tokenHash(token), SESSION_DAYS]
   );
   return token;
