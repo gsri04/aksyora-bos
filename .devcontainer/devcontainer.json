@@ -1,0 +1,17 @@
+{
+  "name": "AKSYORA Development",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-20-bookworm",
+  "forwardPorts": [5173, 4000],
+  "portsAttributes": {
+    "5173": {
+      "label": "AKSYORA Web",
+      "onAutoForward": "openBrowser"
+    },
+    "4000": {
+      "label": "AKSYORA API",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "npm install --prefix app && npm install --prefix backend",
+  "postStartCommand": "bash scripts/start-services.sh"
+}
