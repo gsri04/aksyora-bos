@@ -12,8 +12,24 @@ permissions:
 
 jobs:
   backend-tests:
-    name: Backend tests
+    name: Backend tests and PostgreSQL migrations
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: aksyora
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: aksyora_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aksyora -d aksyora_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://aksyora:ci_password@localhost:5432/aksyora_ci
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -24,6 +40,9 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: npm install
+      - name: Apply all database migrations
+        working-directory: backend
+        run: npm run migrate
       - name: Run backend tests
         working-directory: backend
         run: npm test
