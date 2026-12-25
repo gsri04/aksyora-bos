@@ -17,12 +17,11 @@ CREATE TABLE IF NOT EXISTS workspace_modules (
   workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   module_key TEXT NOT NULL REFERENCES module_catalog(module_key) ON DELETE RESTRICT,
   status TEXT NOT NULL DEFAULT 'enabled' CHECK (status IN ('enabled','disabled','suspended')),
-  enabled_by_membership_id UUID,
+  enabled_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   enabled_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   settings JSONB NOT NULL DEFAULT '{}'::jsonb,
   PRIMARY KEY (workspace_id, module_key),
-  FOREIGN KEY (workspace_id, enabled_by_membership_id)
-    REFERENCES workspace_memberships(workspace_id, id) ON DELETE SET NULL
+
 );
 
 INSERT INTO module_catalog (module_key, display_name, description, category, is_core, sort_order)
