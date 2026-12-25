@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Activity, ArrowUpRight, Bell, Bot, BriefcaseBusiness, Building2, CalendarDays, ChartNoAxesCombined, ChevronDown, CircleHelp, Command, CreditCard, FileCheck2, LayoutGrid, Menu, Search, Settings2, ShieldCheck, Sparkles, Users, Workflow, X } from 'lucide-react';
 
 const modules = [
