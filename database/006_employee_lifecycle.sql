@@ -6,6 +6,11 @@ ALTER TABLE hr_employees
   ADD COLUMN IF NOT EXISTS exit_reason TEXT,
   ADD COLUMN IF NOT EXISTS exit_recorded_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS exit_recorded_by_membership_id UUID;
+UPDATE hr_employees
+SET exit_date = COALESCE(exit_date, CURRENT_DATE),
+    exit_type = COALESCE(exit_type, 'other')
+WHERE employment_status = 'inactive';
+
 ALTER TABLE hr_employees
   DROP CONSTRAINT IF EXISTS hr_employees_exit_type_check;
 ALTER TABLE hr_employees
