@@ -17,3 +17,19 @@ test('unknown roles and permissions fail closed', () => {
   assert.equal(hasWorkspacePermission('owner', 'root.access'), false);
   assert.equal(hasWorkspacePermission(undefined, 'workspace.read'), false);
 });
+
+test('HR administration is restricted to owner and admin', () => {
+  for (const role of ['owner', 'admin']) {
+    assert.equal(hasWorkspacePermission(role, 'hr.employees.read'), true);
+    assert.equal(hasWorkspacePermission(role, 'hr.employees.create'), true);
+    assert.equal(hasWorkspacePermission(role, 'hr.employees.update'), true);
+    assert.equal(hasWorkspacePermission(role, 'hr.departments.manage'), true);
+  }
+  assert.equal(hasWorkspacePermission('manager', 'hr.employees.create'), false);
+  assert.equal(hasWorkspacePermission('employee', 'hr.employees.read'), false);
+});
+
+test('managers can read HR records but cannot modify them', () => {
+  assert.equal(hasWorkspacePermission('manager', 'hr.employees.read'), true);
+  assert.equal(hasWorkspacePermission('manager', 'hr.employees.update'), false);
+});
