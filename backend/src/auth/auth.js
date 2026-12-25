@@ -137,7 +137,7 @@ export async function authenticate(req, res, next) {
       `SELECT u.id AS user_id, u.email, u.display_name, s.id AS session_id,
               wm.workspace_id, wm.id AS membership_id, wm.role, wm.status AS membership_status
        FROM auth_sessions s
-       JOIN users u ON u.id = s.user_id
+       JOIN users u ON u.id = s.user_id AND u.status = 'active'
        JOIN workspace_memberships wm ON wm.user_id = u.id AND wm.status = 'active'
        JOIN workspaces w ON w.id = wm.workspace_id AND w.status = 'active'
        WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
