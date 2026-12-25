@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
+import { authenticate } from '../auth/auth.js';
 import { requireWorkspacePermission } from '../authz/permissions.js';
 
 const router = Router();
+router.use(authenticate);
 const isoDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const audit = (req, action, type, id) => pool.query(
   'INSERT INTO security_audit_events(workspace_id, actor_user_id, action, target_type, target_id) VALUES ($1,$2,$3,$4,$5)',
