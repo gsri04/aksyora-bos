@@ -83,6 +83,64 @@ router.patch('/leave/:id/review', requireWorkspacePermission('hr.leave.manage'),
  }catch(error){return next(error);}
 });
 
+// Leave policy configuration and annual usage summary.
+const leaveTypes=['annual','sick','casual','unpaid','other'];
+router.get('/leave/policies', requireWorkspacePermission('hr.leave.read'), async(req,res,next)=>{
+ try{
+  const result=await pool.query(
+   `SELECT leave_type AS "leaveType",annual_entitlement AS "annualEntitlement",carry_forward_limit AS "carryForwardLimit",is_active AS "isActive",updated_at AS "updatedAt"
+    FROM hr_leave_policies WHERE workspace_id=$1 ORDER BY leave_type`,[req.auth.workspaceId]);
+  return res.json({data:result.rows});
+ }catch(error){return next(error);}
+});
+router.put('/leave/policies/:leaveType', requireWorkspacePermission('hr.leave.manage'), async(req,res,next)=>{
+ const leaveType=String(req.params.leaveType||'');
+ const entitlement=Number(req.body?.annualEntitlement);
+ const carry=Number(req.body?.carryForwardLimit??0);
+ const isActive=req.body?.isActive!==false;
+ if(!leaveTypes.includes(leaveType)||!Number.isFinite(entitlement)||entitlement<0||entitlement>366||!Number.isFinite(carry)||carry<0||carry>366){
+  return res.status(400).json({error:{code:'INVALID_LEAVE_POLICY',message:'Provide a supported leave type and entitlement/carry-forward values from 0 to 366.'}});
+ }
+ try{
+  const result=await pool.query(
+   `INSERT INTO hr_leave_policies(workspace_id,leave_type,annual_entitlement,carry_forward_limit,is_active,updated_by_membership_id)
+    VALUES($1,$2,$3,$4,$5,$6)
+    ON CONFLICT(workspace_id,leave_type) DO UPDATE SET annual_entitlement=EXCLUDED.annual_entitlement,carry_forward_limit=EXCLUDED.carry_forward_limit,is_active=EXCLUDED.is_active,updated_by_membership_id=EXCLUDED.updated_by_membership_id,updated_at=now()
+    RETURNING leave_type AS "leaveType",annual_entitlement AS "annualEntitlement",carry_forward_limit AS "carryForwardLimit",is_active AS "isActive",updated_at AS "updatedAt"`,
+   [req.auth.workspaceId,leaveType,entitlement,carry,isActive,req.auth.membershipId]);
+  await audit(req,'hr.leave.policy.update','leave_policy',result.rows[0].leaveType);
+  return res.json({data:result.rows[0]});
+ }catch(error){return next(error);}
+});
+router.get('/leave/balances', requireWorkspacePermission('hr.leave.read'), async(req,res,next)=>{
+ const year=Number(req.query.year||new Date().getUTCFullYear());
+ if(!Number.isInteger(year)||year<2000||year>2100)return res.status(400).json({error:{code:'INVALID_YEAR',message:'Choose a calendar year between 2000 and 2100.'}});
+ try{
+  const result=await pool.query(
+   `WITH types(leave_type) AS (VALUES ('annual'),('sick'),('casual'),('unpaid'),('other')),
+    people AS (SELECT id,employee_number,first_name,last_name FROM hr_employees WHERE workspace_id=$1 AND employment_status<>'inactive'),
+    usage AS (
+      SELECT l.employee_id,l.leave_type,
+       SUM((LEAST(l.end_date,make_date($2::int,12,31))-GREATEST(l.start_date,make_date($2::int,1,1))+1))::numeric(7,2) AS used
+      FROM hr_leave_requests l WHERE l.workspace_id=$1 AND l.status='approved'
+       AND l.start_date<=make_date($2::int,12,31) AND l.end_date>=make_date($2::int,1,1)
+      GROUP BY l.employee_id,l.leave_type
+    )
+    SELECT p.id AS "employeeId",p.employee_number AS "employeeNumber",p.first_name AS "firstName",p.last_name AS "lastName",
+      t.leave_type AS "leaveType",COALESCE(pol.annual_entitlement,0)::numeric(7,2) AS "annualEntitlement",
+      COALESCE(pol.carry_forward_limit,0)::numeric(7,2) AS "carryForwardLimit",
+      COALESCE(u.used,0)::numeric(7,2) AS "used",
+      GREATEST(COALESCE(pol.annual_entitlement,0)-COALESCE(u.used,0),0)::numeric(7,2) AS "remaining",
+      COALESCE(pol.is_active,FALSE) AS "policyActive"
+    FROM people p CROSS JOIN types t
+    LEFT JOIN hr_leave_policies pol ON pol.workspace_id=$1 AND pol.leave_type=t.leave_type
+    LEFT JOIN usage u ON u.employee_id=p.id AND u.leave_type=t.leave_type
+    ORDER BY p.last_name,p.first_name,t.leave_type`,
+   [req.auth.workspaceId,year]);
+  return res.json({data:result.rows});
+ }catch(error){return next(error);}
+});
+
 // Payroll is preparation only. Approval/payment integrations are deliberately not automated.
 router.get('/payroll/periods', requireWorkspacePermission('hr.payroll.read'), async(req,res,next)=>{
  try{
