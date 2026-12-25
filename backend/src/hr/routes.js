@@ -90,10 +90,10 @@ router.patch('/employees/:id', requireWorkspacePermission('hr.employees.update')
   const dateOfJoining = body.dateOfJoining || null;
   const departmentId = body.departmentId || null;
   const validTypes = ['full_time', 'part_time', 'contract', 'intern', 'temporary'];
-  const validStatuses = ['active', 'probation', 'on_leave', 'notice_period', 'inactive'];
+  const validStatuses = ['active', 'probation', 'on_leave', 'notice_period'];
   if (!firstName || !lastName || !employeeNumber || !jobTitle ||
       [firstName, lastName, employeeNumber, jobTitle].some((v) => v.length > 100) ||
-      (workEmail && (workEmail.length > 254 || !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(workEmail))) ||
+      (workEmail && (workEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail))) ||
       !validTypes.includes(employmentType) || !validStatuses.includes(employmentStatus) ||
       (dateOfJoining && !/^\d{4}-\d{2}-\d{2}$/.test(dateOfJoining))) {
     return res.status(400).json({ error: { code: 'INVALID_EMPLOYEE', message: 'Check the required employee fields and allowed employment values.' } });
