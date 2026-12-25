@@ -1,7 +1,7 @@
 const ROLE_PERMISSIONS = Object.freeze({
-  owner: ['workspace.read', 'workspace.settings.manage', 'members.read', 'members.invite', 'members.roles.manage', 'audit.read', 'modules.read', 'modules.manage', 'hr.employees.read', 'hr.employees.create', 'hr.employees.update', 'hr.departments.manage'],
+  owner: ['workspace.read', 'workspace.settings.manage', 'members.read', 'members.invite', 'members.roles.manage', 'audit.read', 'modules.read', 'modules.manage', 'hr.employees.read', 'hr.employees.create', 'hr.employees.update', 'hr.departments.manage', 'hr.attendance.read', 'hr.attendance.manage', 'hr.leave.read', 'hr.leave.manage', 'hr.payroll.read', 'hr.payroll.manage', 'hr.recruitment.read', 'hr.recruitment.manage'],
   admin: ['workspace.read', 'workspace.settings.manage', 'members.read', 'members.invite', 'members.roles.manage', 'audit.read', 'modules.read', 'modules.manage', 'hr.employees.read', 'hr.employees.create', 'hr.employees.update', 'hr.departments.manage'],
-  manager: ['workspace.read', 'members.read', 'modules.read', 'hr.employees.read'],
+  manager: ['workspace.read', 'members.read', 'modules.read', 'hr.employees.read', 'hr.attendance.read', 'hr.leave.read', 'hr.leave.manage', 'hr.recruitment.read'],
   employee: ['workspace.read', 'modules.read']
 });
 
