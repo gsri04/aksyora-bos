@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pool } from './pool.js';
 
 const migrationsDir = fileURLToPath(new URL('../../../database/', import.meta.url));
-const files = (await readdir(migrationsDir)).filter((name) => /^\\d+_[a-z0-9_]+\\.sql$/i.test(name)).sort();
+const files = (await readdir(migrationsDir)).filter((name) => /^\d+_[a-z0-9_]+\.sql$/i.test(name)).sort();
 
 try {
   await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
