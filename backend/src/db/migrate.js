@@ -15,13 +15,13 @@ try {
   for (const file of files) {
     const alreadyApplied = await pool.query('SELECT 1 FROM schema_migrations WHERE version = $1', [file]);
     if (alreadyApplied.rowCount) {
-      process.stdout.write(`SKIP ${file} (already applied)\\n`);
+      process.stdout.write(`SKIP ${file} (already applied)\n`);
       continue;
     }
     const sql = await readFile(path.join(migrationsDir, file), 'utf8');
     await pool.query(sql);
     await pool.query('INSERT INTO schema_migrations(version) VALUES ($1)', [file]);
-    process.stdout.write(`APPLIED ${file}\\n`);
+    process.stdout.write(`APPLIED ${file}\n`);
   }
 } catch (error) {
   console.error('Database migration failed:', error.message);
