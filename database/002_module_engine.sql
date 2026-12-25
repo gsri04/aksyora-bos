@@ -20,8 +20,7 @@ CREATE TABLE IF NOT EXISTS workspace_modules (
   enabled_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   enabled_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   settings JSONB NOT NULL DEFAULT '{}'::jsonb,
-  PRIMARY KEY (workspace_id, module_key),
-
+  PRIMARY KEY (workspace_id, module_key)
 );
 
 INSERT INTO module_catalog (module_key, display_name, description, category, is_core, sort_order)
