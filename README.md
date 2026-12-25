@@ -31,4 +31,4 @@ AKSYORA is a vision for a unified, modular business operating system designed to
 - Deployment: Not yet started
 
 ### Our Mission
-Build a secure, intelligent and scalable platform that helps businesses manage and grow from one connected workspace.
+Build a secure, intelligent and scalable platform that helps businesses manage and grow from one connected workspace. 
