@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowUpRight, Bell, Bot, BriefcaseBusiness, Building2, CalendarDays, ChartNoAxesCombined, ChevronDown, CircleHelp, Command, CreditCard, FileCheck2, LayoutGrid, Menu, Search, Settings2, ShieldCheck, Sparkles, Users, Workflow, X, Plus, Filter, Download, Clock3, UserCheck, Wallet, ClipboardList } from 'lucide-react';
+import { Activity, ArrowUpRight, Bell, Bot, BriefcaseBusiness, Building2, CalendarDays, ChartNoAxesCombined, ChevronDown, CircleHelp, Command, CreditCard, FileCheck2, LayoutGrid, Menu, Search, Settings2, ShieldCheck, Sparkles, Users, Workflow, X, Plus, Filter, Download, Clock3, UserCheck, Wallet, ClipboardList, LogIn } from 'lucide-react';
 
 const modules = [
   {name:'People & HR',desc:'People, payroll and culture',icon:Users,tag:'PEOPLE'},
