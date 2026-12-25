@@ -33,3 +33,16 @@ test('managers can read HR records but cannot modify them', () => {
   assert.equal(hasWorkspacePermission('manager', 'hr.employees.read'), true);
   assert.equal(hasWorkspacePermission('manager', 'hr.employees.update'), false);
 });
+
+test('People Operations permissions are assigned by responsibility', () => {
+  for (const role of ['owner', 'admin']) {
+    for (const permission of ['hr.attendance.manage', 'hr.leave.manage', 'hr.payroll.manage', 'hr.recruitment.manage']) {
+      assert.equal(hasWorkspacePermission(role, permission), true);
+    }
+  }
+  assert.equal(hasWorkspacePermission('manager', 'hr.attendance.read'), true);
+  assert.equal(hasWorkspacePermission('manager', 'hr.leave.manage'), true);
+  assert.equal(hasWorkspacePermission('manager', 'hr.payroll.read'), false);
+  assert.equal(hasWorkspacePermission('manager', 'hr.recruitment.manage'), false);
+  assert.equal(hasWorkspacePermission('employee', 'hr.payroll.read'), false);
+});
