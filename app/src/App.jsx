@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowUpRight, Bell, Bot, BriefcaseBusiness, Building2, CalendarDays, ChartNoAxesCombined, ChevronDown, CircleHelp, Command, CreditCard, FileCheck2, LayoutGrid, Menu, Search, Settings2, ShieldCheck, Sparkles, Users, Workflow, X, Plus, Filter, Download, Clock3, UserCheck, Wallet, ClipboardList } from 'lucide-react';
 
 const modules = [
@@ -17,32 +17,89 @@ const employees = [
   {id:'AK-005',name:'Ishaan Das',role:'Talent Associate',team:'Human Resources',status:'Probation',type:'Full-time'}
 ];
 
-function PeopleWorkspace(){
+function PeopleWorkspace({token,onTokenChange,user}){
  const [term,setTerm]=useState('');
  const [tab,setTab]=useState('Employees');
  const [showForm,setShowForm]=useState(false);
+ const [showAuth,setShowAuth]=useState(false);
+ const [authMode,setAuthMode]=useState('login');
+ const [authForm,setAuthForm]=useState({email:'',password:'',displayName:'',workspaceName:''});
  const [records,setRecords]=useState(employees);
- const [form,setForm]=useState({name:'',role:'',team:'Human Resources',type:'Full-time'});
+ const [departments,setDepartments]=useState([]);
+ const [loading,setLoading]=useState(false);
+ const [error,setError]=useState('');
+ const [notice,setNotice]=useState('');
+ const [form,setForm]=useState({firstName:'',lastName:'',employeeNumber:'',jobTitle:'',workEmail:'',departmentId:'',employmentType:'full_time',employmentStatus:'probation',dateOfJoining:''});
+ const api=async(path,options={})=>{
+  const response=await fetch('/api'+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});
+  const payload=response.status===204?{}:await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload?.error?.message||'The request could not be completed.');
+  return payload.data;
+ };
+ useEffect(()=>{
+  if(!token)return;
+  let live=true;
+  setLoading(true);setError('');
+  Promise.all([api('/hr/employees'),api('/hr/departments')]).then(([people,teams])=>{
+   if(!live)return;
+   setRecords(people.map(e=>({id:e.employeeNumber,name:e.firstName+' '+e.lastName,role:e.jobTitle,team:e.department||'Unassigned',status:e.employmentStatus==='active'?'Active':e.employmentStatus==='on_leave'?'On leave':e.employmentStatus==='inactive'?'Inactive':e.employmentStatus==='notice_period'?'Notice period':'Probation',type:e.employmentType.replace('_','-'),raw:e})));
+   setDepartments(teams);
+  }).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});
+  return()=>{live=false;};
+ },[token]);
  const filtered=useMemo(()=>records.filter(e=>[e.name,e.id,e.role,e.team].join(' ').toLowerCase().includes(term.toLowerCase())),[records,term]);
  const active=records.filter(e=>e.status==='Active').length;
- function addEmployee(e){e.preventDefault();if(!form.name.trim()||!form.role.trim())return;setRecords(prev=>[{...form,id:'AK-'+String(prev.length+1).padStart(3,'0'),status:'Probation'},...prev]);setForm({name:'',role:'',team:'Human Resources',type:'Full-time'});setShowForm(false);}
+ async function submitAuth(e){
+  e.preventDefault();setError('');setNotice('');
+  try{
+   const result=await api('/auth/'+(authMode==='login'?'login':'register'),{method:'POST',body:JSON.stringify(authForm)});
+   onTokenChange(result.token,result.user);
+   setShowAuth(false);setNotice('You are signed in. Loading workspace records...');
+  }catch(err){setError(err.message);}
+ }
+ async function addEmployee(e){
+  e.preventDefault();setError('');setNotice('');
+  try{
+   const [firstName,...lastParts]=form.firstName.trim().split(/\s+/);
+   const result=await api('/hr/employees',{method:'POST',body:JSON.stringify({...form,firstName,lastName:form.lastName.trim()||lastParts.join(' '),dateOfJoining:form.dateOfJoining||null,departmentId:form.departmentId||null,workEmail:form.workEmail||null})});
+   setRecords(prev=>[{id:result.employeeNumber,name:result.firstName+' '+result.lastName,role:result.jobTitle,team:departments.find(d=>d.id===result.departmentId)?.name||'Unassigned',status:result.employmentStatus==='active'?'Active':'Probation',type:result.employmentType.replace('_','-'),raw:result},...prev]);
+   setForm({firstName:'',lastName:'',employeeNumber:'',jobTitle:'',workEmail:'',departmentId:'',employmentType:'full_time',employmentStatus:'probation',dateOfJoining:''});
+   setShowForm(false);setNotice('Employee saved to your workspace database.');
+  }catch(err){setError(err.message);}
+ }
+ async function signOut(){
+  try{await api('/auth/logout',{method:'POST'});}catch{}
+  onTokenChange('',null);setRecords(employees);setNotice('Signed out.');
+ }
  return <div className="content">
   <div className="eyebrow"><i/> PEOPLE, ORGANISATION & CULTURE</div>
-  <div className="workspace-heading"><div><h1>People <em>& HR</em></h1><p>Your employee operations, organised in one workspace.</p></div><button className="primary-action" onClick={()=>setShowForm(v=>!v)}><Plus size={16}/> Add employee</button></div>
+  <div className="workspace-heading"><div><h1>People <em>& HR</em></h1><p>Your employee operations, organised in one workspace.</p></div><div className="hr-actions">{token&&<button className="tool-button" onClick={signOut}>Sign out</button>}<button className="primary-action" onClick={()=>token?setShowForm(v=>!v):setShowAuth(v=>!v)}>{token?<><Plus size={16}/> Add employee</>:<><LogIn size={16}/> Connect workspace</>}</button></div></div>
+  {!token&&<div className="connection-note"><b>Preview mode</b><span>These are sample records. Connect a workspace to load and save real employee records.</span></div>}
+  {error&&<div className="api-message error-message" role="alert">{error}</div>}
+  {notice&&<div className="api-message success-message">{notice}</div>}
+  {showAuth&&!token&&<form className="employee-form auth-form" onSubmit={submitAuth}><div className="form-title"><b>{authMode==='login'?'Sign in to AKSYORA':'Create your business workspace'}</b><button type="button" className="plain-icon" onClick={()=>setShowAuth(false)}><X size={17}/></button></div>
+   {authMode==='register'&&<div className="form-grid"><label>Your name<input required maxLength="100" value={authForm.displayName} onChange={e=>setAuthForm({...authForm,displayName:e.target.value})} placeholder="Full name"/></label><label>Business / workspace name<input required maxLength="100" value={authForm.workspaceName} onChange={e=>setAuthForm({...authForm,workspaceName:e.target.value})} placeholder="Your business"/></label></div>}
+   <div className="form-grid"><label>Email address<input required type="email" maxLength="254" value={authForm.email} onChange={e=>setAuthForm({...authForm,email:e.target.value})} placeholder="you@example.com"/></label><label>Password<input required type="password" minLength="12" maxLength="128" value={authForm.password} onChange={e=>setAuthForm({...authForm,password:e.target.value})} placeholder="At least 12 characters"/></label></div>
+   <div className="form-actions"><span>{authMode==='register'?'Use a strong password. Email verification is not enabled yet.':'Your session stays in this browser tab.'}</span><button className="primary-action" type="submit">{authMode==='login'?'Sign in':'Create workspace'}</button></div>
+   <button type="button" className="auth-switch" onClick={()=>{setAuthMode(authMode==='login'?'register':'login');setError('');}}>{authMode==='login'?'New to AKSYORA? Create a workspace':'Already have a workspace? Sign in'}</button>
+  </form>}
   <div className="stat-grid">
-   <div className="stat-card"><span><Users size={17}/></span><small>TOTAL EMPLOYEES</small><strong>{records.length}</strong><em>Across all teams</em></div>
+   <div className="stat-card"><span><Users size={17}/></span><small>TOTAL EMPLOYEES</small><strong>{records.length}</strong><em>{token?'Workspace records':'Preview records'}</em></div>
    <div className="stat-card"><span><UserCheck size={17}/></span><small>ACTIVE EMPLOYEES</small><strong>{active}</strong><em>Currently active</em></div>
    <div className="stat-card"><span><Clock3 size={17}/></span><small>ON LEAVE</small><strong>{records.filter(e=>e.status==='On leave').length}</strong><em>Current leave records</em></div>
-   <div className="stat-card"><span><Wallet size={17}/></span><small>PAYROLL</small><strong>Setup</strong><em>Configuration required</em></div>
+   <div className="stat-card"><span><Wallet size={17}/></span><small>PAYROLL</small><strong>Setup</strong><em>Not connected yet</em></div>
   </div>
-  {showForm&&<form className="employee-form" onSubmit={addEmployee}><div className="form-title"><b>Add employee record</b><button type="button" className="plain-icon" onClick={()=>setShowForm(false)}><X size={17}/></button></div><div className="form-grid"><label>Full name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Employee name"/></label><label>Job title<input required value={form.role} onChange={e=>setForm({...form,role:e.target.value})} placeholder="Job title"/></label><label>Department<select value={form.team} onChange={e=>setForm({...form,team:e.target.value})}><option>Human Resources</option><option>Finance</option><option>Operations</option><option>Intelligence</option><option>Technology</option></select></label><label>Employment type<select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}><option>Full-time</option><option>Part-time</option><option>Contract</option><option>Intern</option></select></label></div><div className="form-actions"><span>Demo workspace record. No employee data is sent to a server.</span><button className="primary-action" type="submit">Save record</button></div></form>}
+  {showForm&&token&&<form className="employee-form" onSubmit={addEmployee}><div className="form-title"><b>Add employee record</b><button type="button" className="plain-icon" onClick={()=>setShowForm(false)}><X size={17}/></button></div><div className="form-grid"><label>First name<input required maxLength="100" value={form.firstName} onChange={e=>setForm({...form,firstName:e.target.value})} placeholder="First name"/></label><label>Last name<input required maxLength="100" value={form.lastName} onChange={e=>setForm({...form,lastName:e.target.value})} placeholder="Last name"/></label><label>Employee ID<input required maxLength="100" value={form.employeeNumber} onChange={e=>setForm({...form,employeeNumber:e.target.value})} placeholder="e.g. AK-006"/></label><label>Job title<input required maxLength="100" value={form.jobTitle} onChange={e=>setForm({...form,jobTitle:e.target.value})} placeholder="Job title"/></label><label>Work email<input type="email" value={form.workEmail} onChange={e=>setForm({...form,workEmail:e.target.value})} placeholder="Optional"/></label><label>Department<select value={form.departmentId} onChange={e=>setForm({...form,departmentId:e.target.value})}><option value="">Unassigned</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label><label>Employment type<select value={form.employmentType} onChange={e=>setForm({...form,employmentType:e.target.value})}><option value="full_time">Full-time</option><option value="part_time">Part-time</option><option value="contract">Contract</option><option value="intern">Intern</option><option value="temporary">Temporary</option></select></label><label>Date of joining<input type="date" value={form.dateOfJoining} onChange={e=>setForm({...form,dateOfJoining:e.target.value})}/></label></div><div className="form-actions"><span>Saved securely to the connected workspace.</span><button className="primary-action" type="submit">Save employee</button></div></form>}
   <div className="people-tabs">{['Employees','Attendance','Leave','Payroll','Recruitment'].map(t=><button key={t} className={tab===t?'active':''} onClick={()=>setTab(t)}>{t}</button>)}</div>
-  {tab==='Employees'?<section className="data-panel"><div className="panel-heading"><div><h3>Employee directory</h3><p>Manage your people records and team details.</p></div><div className="table-tools"><div className="search-box"><Search size={15}/><input value={term} onChange={e=>setTerm(e.target.value)} placeholder="Search employees"/></div><button className="tool-button" onClick={()=>setTerm('')}><Filter size={15}/> Clear</button></div></div><div className="table-wrap"><table className="employee-table"><thead><tr><th>EMPLOYEE</th><th>EMPLOYEE ID</th><th>DEPARTMENT</th><th>EMPLOYMENT</th><th>STATUS</th></tr></thead><tbody>{filtered.map(e=><tr key={e.id}><td><b>{e.name}</b><small>{e.role}</small></td><td>{e.id}</td><td>{e.team}</td><td>{e.type}</td><td><span className={'employee-status '+(e.status==='Active'?'green':e.status==='On leave'?'amber':'blue')}>{e.status}</span></td></tr>)}{filtered.length===0&&<tr><td colSpan="5" className="empty-row">No matching employee records.</td></tr>}</tbody></table></div><div className="panel-foot">Showing {filtered.length} of {records.length} sample records <span>Sample data for product preview</span></div></section>:<section className="coming-panel"><div className="coming-icon"><ClipboardList size={22}/></div><h3>{tab} workspace</h3><p>This area is part of the People & HR roadmap. Its workflows will be connected after secure employee records and permissions are implemented.</p><span>FOUNDATION IN PROGRESS</span></section>}
+  {tab==='Employees'?<section className="data-panel"><div className="panel-heading"><div><h3>Employee directory</h3><p>{token?'Your saved employee records.':'Preview employee records.'}</p></div><div className="table-tools"><div className="search-box"><Search size={15}/><input value={term} onChange={e=>setTerm(e.target.value)} placeholder="Search employees"/></div><button className="tool-button" onClick={()=>setTerm('')}><Filter size={15}/> Clear</button></div></div>{loading&&<div className="loading-line">Loading workspace records...</div>}<div className="table-wrap"><table className="employee-table"><thead><tr><th>EMPLOYEE</th><th>EMPLOYEE ID</th><th>DEPARTMENT</th><th>EMPLOYMENT</th><th>STATUS</th></tr></thead><tbody>{filtered.map(e=><tr key={e.id}><td><b>{e.name}</b><small>{e.role}</small></td><td>{e.id}</td><td>{e.team}</td><td>{e.type}</td><td><span className={'employee-status '+(e.status==='Active'?'green':e.status==='On leave'?'amber':'blue')}>{e.status}</span></td></tr>)}{filtered.length===0&&<tr><td colSpan="5" className="empty-row">No matching employee records.</td></tr>}</tbody></table></div><div className="panel-foot">Showing {filtered.length} of {records.length} records <span>{token?'Live workspace data':'Sample preview data'}</span></div></section>:<section className="coming-panel"><div className="coming-icon"><ClipboardList size={22}/></div><h3>{tab} workspace</h3><p>This workflow is planned next. Employee records and workspace authentication are now connected to the API foundation.</p><span>IN DEVELOPMENT</span></section>}
  </div>;
 }
 
 export default function App(){
  const [active,setActive]=useState('Overview'),[query,setQuery]=useState(''),[mobile,setMobile]=useState(false);
+ const [token,setToken]=useState(()=>sessionStorage.getItem('aksyora_token')||'');
+ const [authUser,setAuthUser]=useState(null);
+ function handleTokenChange(nextToken,user){if(nextToken){sessionStorage.setItem('aksyora_token',nextToken);setToken(nextToken);setAuthUser(user||null);}else{sessionStorage.removeItem('aksyora_token');setToken('');setAuthUser(null);}}
  const nav=[['Overview',LayoutGrid],['People',Users],['Workflows',Workflow],['Insights',ChartNoAxesCombined],['Compliance',FileCheck2]];
  const select=(name)=>{setActive(name);setMobile(false);};
  return <main className="shell">
@@ -54,7 +111,7 @@ export default function App(){
    <div className="side-bottom"><div className="security"><ShieldCheck size={17}/><span>Workspace protected<small>Security-first by design</small></span></div><button className="nav-extra" onClick={()=>select('Settings')}><Settings2 size={17}/>Settings</button><div className="profile"><div className="avatar">S</div><span><b>Workspace owner</b><small>Administrator</small></span><ChevronDown size={15}/></div></div>
   </aside>
   <section className="main"><header className="topbar"><button className="mobile menu" onClick={()=>setMobile(true)}><Menu/></button><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-right"><span className="status"><i/>All systems normal</span><button className="plain-icon" aria-label="Help"><CircleHelp size={18}/></button><button className="plain-icon bell" aria-label="Notifications"><Bell size={18}/></button><div className="avatar">S</div></div></header>
-   {active==='People'||active==='People & HR'?<PeopleWorkspace/>:active==='Overview'?<div className="content"><div className="eyebrow"><i/> YOUR BUSINESS, IN ONE VIEW</div><div className="welcome"><div><h1>Clarity starts <em>here.</em></h1><p>Your business has a thousand moving parts. This is where they come together.</p></div><button className="date"><CalendarDays size={15}/>Today<ChevronDown size={14}/></button></div>
+   {active==='People'||active==='People & HR'?<PeopleWorkspace token={token} user={authUser} onTokenChange={handleTokenChange}/>:active==='Overview'?<div className="content"><div className="eyebrow"><i/> YOUR BUSINESS, IN ONE VIEW</div><div className="welcome"><div><h1>Clarity starts <em>here.</em></h1><p>Your business has a thousand moving parts. This is where they come together.</p></div><button className="date"><CalendarDays size={15}/>Today<ChevronDown size={14}/></button></div>
     <section className="hero"><div className="orbit"><div/><div/><span><Sparkles size={22}/></span></div><div className="hero-kicker"><Bot size={15}/> THE AKSYORA INTELLIGENCE</div><h2>Ask your business<br/>a better question.</h2><p>Bring your people, operations and numbers into one conversation.</p><div className="ask"><Command size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.key==='Enter'&&setQuery('')} placeholder="Ask anything about your business..."/><kbd>↵</kbd><button onClick={()=>setQuery('')} aria-label="Clear question"><ArrowUpRight size={17}/></button></div><div className="prompts"><span>TRY</span><button onClick={()=>setQuery('What needs my attention today?')}>What needs my attention today?</button><button onClick={()=>setQuery('Give me a business health check')}>Business health check</button></div></section>
     <div className="section-head"><div><label>CONNECTED BY DESIGN</label><h3>Your business ecosystem</h3></div><button onClick={()=>select('All modules')}>Explore all modules <ArrowUpRight size={15}/></button></div>
     <div className="modules">{modules.map(({name,desc,icon:Icon,tag},i)=><button className="module" key={name} onClick={()=>select(name)}><div className="module-head"><span className={`module-icon tone-${i}`}><Icon size={19}/></span><small>{tag}</small></div><h4>{name}</h4><p>{desc}</p><div className="module-foot">Explore workspace <ArrowUpRight size={15}/></div></button>)}</div>
