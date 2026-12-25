@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS hr_employees (
   UNIQUE (workspace_id, employee_number),
   UNIQUE (workspace_id, work_email),
   FOREIGN KEY (workspace_id, department_id)
-    REFERENCES hr_departments(workspace_id, id) ON DELETE SET NULL,
+    REFERENCES hr_departments(workspace_id, id) ON DELETE SET NULL (department_id),
   FOREIGN KEY (workspace_id, created_by_membership_id)
     REFERENCES workspace_memberships(workspace_id, id) ON DELETE RESTRICT
 );
