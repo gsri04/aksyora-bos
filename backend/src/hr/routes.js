@@ -75,6 +75,54 @@ router.post('/employees', requireWorkspacePermission('hr.employees.create'), asy
   }
 });
 
+
+router.patch('/employees/:id', requireWorkspacePermission('hr.employees.update'), async (req, res, next) => {
+  const body = req.body || {};
+  const firstName = String(body.firstName || '').trim();
+  const lastName = String(body.lastName || '').trim();
+  const employeeNumber = String(body.employeeNumber || '').trim();
+  const jobTitle = String(body.jobTitle || '').trim();
+  const workEmail = body.workEmail ? String(body.workEmail).trim().toLowerCase() : null;
+  const employmentType = String(body.employmentType || 'full_time');
+  const employmentStatus = String(body.employmentStatus || 'probation');
+  const dateOfJoining = body.dateOfJoining || null;
+  const departmentId = body.departmentId || null;
+  const validTypes = ['full_time', 'part_time', 'contract', 'intern', 'temporary'];
+  const validStatuses = ['active', 'probation', 'on_leave', 'notice_period', 'inactive'];
+  if (!firstName || !lastName || !employeeNumber || !jobTitle ||
+      [firstName, lastName, employeeNumber, jobTitle].some((v) => v.length > 100) ||
+      (workEmail && (workEmail.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(workEmail))) ||
+      !validTypes.includes(employmentType) || !validStatuses.includes(employmentStatus) ||
+      (dateOfJoining && !/^\\d{4}-\\d{2}-\\d{2}$/.test(dateOfJoining))) {
+    return res.status(400).json({ error: { code: 'INVALID_EMPLOYEE', message: 'Check the required employee fields and allowed employment values.' } });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE hr_employees
+       SET employee_number=$3, first_name=$4, last_name=$5, work_email=$6, job_title=$7,
+           department_id=$8, employment_type=$9, employment_status=$10, date_of_joining=$11,
+           updated_at=now()
+       WHERE workspace_id=$1 AND id=$2
+       RETURNING id, employee_number AS "employeeNumber", first_name AS "firstName",
+                 last_name AS "lastName", work_email AS "workEmail", job_title AS "jobTitle",
+                 employment_type AS "employmentType", employment_status AS "employmentStatus",
+                 date_of_joining AS "dateOfJoining", department_id AS "departmentId"`,
+      [req.auth.workspaceId, req.params.id, employeeNumber, firstName, lastName, workEmail,
+       jobTitle, departmentId, employmentType, employmentStatus, dateOfJoining]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: { code: 'EMPLOYEE_NOT_FOUND', message: 'Employee not found in this workspace.' } });
+    await pool.query(
+      'INSERT INTO security_audit_events(workspace_id, actor_user_id, action, target_type, target_id) VALUES ($1,$2,$3,$4,$5)',
+      [req.auth.workspaceId, req.auth.userId, 'hr.employee.update', 'employee', result.rows[0].id]
+    );
+    return res.json({ data: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') return res.status(409).json({ error: { code: 'EMPLOYEE_CONFLICT', message: 'That employee number or work email is already in use in this workspace.' } });
+    if (error.code === '23503') return res.status(400).json({ error: { code: 'INVALID_DEPARTMENT', message: 'The selected department is not in this workspace.' } });
+    return next(error);
+  }
+});
+
 router.get('/departments', requireWorkspacePermission('hr.employees.read'), async (req, res, next) => {
   try {
     const result = await pool.query(
