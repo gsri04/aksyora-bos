@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import { listModules } from './modules/catalog.js';
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -19,6 +20,12 @@ app.get('/api/health', (_req, res) => {
     version: '0.1.0',
     timestamp: new Date().toISOString()
   });
+});
+
+// Read-only catalogue. Workspace activation and authorization are intentionally
+// not exposed until the database-backed membership checks are implemented.
+app.get('/api/modules', (_req, res) => {
+  res.status(200).json({ data: listModules(), meta: { count: listModules().length } });
 });
 
 app.use((_req, res) => {
