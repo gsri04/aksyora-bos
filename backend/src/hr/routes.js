@@ -44,7 +44,7 @@ router.post('/employees', requireWorkspacePermission('hr.employees.create'), asy
   const dateOfJoining = body.dateOfJoining || null;
   const departmentId = body.departmentId || null;
   const validTypes = ['full_time', 'part_time', 'contract', 'intern', 'temporary'];
-  const validStatuses = ['active', 'probation', 'on_leave', 'notice_period', 'inactive'];
+  const validStatuses = ['active', 'probation', 'on_leave', 'notice_period'];
   if (!firstName || !lastName || !employeeNumber || !jobTitle ||
       [firstName, lastName, employeeNumber, jobTitle].some((v) => v.length > 100) ||
       (workEmail && (workEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail))) ||
