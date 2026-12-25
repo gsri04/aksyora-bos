@@ -109,6 +109,25 @@ router.post('/payroll/periods', requireWorkspacePermission('hr.payroll.manage'),
   return res.status(201).json({data:result.rows[0]});
  }catch(error){if(error.code==='23505')return res.status(409).json({error:{code:'PAYROLL_PERIOD_EXISTS',message:'A payroll period for these dates already exists.'}});return next(error);}
 });
+router.get('/payroll/periods/:id/entries', requireWorkspacePermission('hr.payroll.read'), async(req,res,next)=>{
+ try{
+  const period=await pool.query(
+   'SELECT id,period_start AS "periodStart",period_end AS "periodEnd",currency,status FROM hr_payroll_periods WHERE workspace_id=$1 AND id=$2',
+   [req.auth.workspaceId,req.params.id]);
+  if(!period.rowCount)return res.status(404).json({error:{code:'PAYROLL_PERIOD_NOT_FOUND',message:'Payroll period was not found in this workspace.'}});
+  const result=await pool.query(
+   `SELECT e.id,e.employee_id AS "employeeId",p.employee_number AS "employeeNumber",
+           p.first_name AS "firstName",p.last_name AS "lastName",p.job_title AS "jobTitle",
+           e.gross_amount AS "grossAmount",e.deductions_amount AS "deductionsAmount",
+           e.net_amount AS "netAmount",e.currency,e.notes
+    FROM hr_payroll_entries e
+    JOIN hr_employees p ON p.id=e.employee_id AND p.workspace_id=e.workspace_id
+    WHERE e.workspace_id=$1 AND e.payroll_period_id=$2
+    ORDER BY p.last_name,p.first_name`,
+   [req.auth.workspaceId,req.params.id]);
+  return res.json({data:{period:period.rows[0],entries:result.rows}});
+ }catch(error){return next(error);}
+});
 router.post('/payroll/periods/:id/entries', requireWorkspacePermission('hr.payroll.manage'), async(req,res,next)=>{
  const {employeeId,grossAmount,deductionsAmount=0,notes=null}=req.body||{};
  const gross=Number(grossAmount),deductions=Number(deductionsAmount);
