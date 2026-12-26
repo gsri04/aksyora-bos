@@ -211,4 +211,98 @@ router.get('/campaigns/:id/reviews', requireWorkspacePermission('marketing.read'
   } catch (error) { return next(error); }
 });
 
+
+const metricChannels = ['linkedin','instagram','youtube','email','website'];
+const metricFields = ['impressions','reach','clicks','reactions','comments','shares','conversions','spendMinor'];
+const metricSelect = `id,campaign_id AS "campaignId",channel,source,source_reference AS "sourceReference",
+  captured_at AS "capturedAt",impressions,reach,clicks,reactions,comments,shares,conversions,
+  spend_minor AS "spendMinor",currency,notes,created_at AS "createdAt"`;
+
+router.post('/metrics', requireWorkspacePermission('marketing.manage'), async (req, res, next) => {
+  const body = req.body || {};
+  const channel = String(body.channel || '').toLowerCase();
+  const source = String(body.source || 'manual');
+  const currency = String(body.currency || 'INR').toUpperCase();
+  const values = {};
+  for (const field of metricFields) {
+    const raw = body[field] ?? 0;
+    if (!Number.isSafeInteger(raw) || raw < 0) {
+      return res.status(400).json({ error: { code: 'INVALID_METRIC', message: field + ' must be a non-negative whole number.' } });
+    }
+    values[field] = raw;
+  }
+  const notes = text(body.notes, 1000);
+  const sourceReference = text(body.sourceReference, 240);
+  const capturedAt = body.capturedAt ? new Date(body.capturedAt) : new Date();
+  if (!metricChannels.includes(channel) || !['manual','platform_import'].includes(source) ||
+      !/^[A-Z]{3}$/.test(currency) || Number.isNaN(capturedAt.getTime()) ||
+      capturedAt.getTime() > Date.now() + 5 * 60 * 1000 ||
+      (source === 'platform_import' && !sourceReference)) {
+    return res.status(400).json({ error: { code: 'INVALID_METRIC_SNAPSHOT', message: 'Provide a supported channel, source, valid currency and capture time. Platform imports require a source reference.' } });
+  }
+  try {
+    if (body.campaignId) {
+      const campaign = await pool.query(
+        'SELECT id,channel FROM marketing_campaigns WHERE workspace_id=$1 AND id=$2',
+        [req.auth.workspaceId, body.campaignId]
+      );
+      if (!campaign.rowCount) return res.status(404).json({ error: { code: 'CAMPAIGN_NOT_FOUND', message: 'Campaign was not found in this workspace.' } });
+      if (campaign.rows[0].channel !== channel) return res.status(400).json({ error: { code: 'CHANNEL_MISMATCH', message: 'Metric channel must match the selected campaign channel.' } });
+    }
+    const result = await pool.query(
+      `INSERT INTO marketing_campaign_metrics
+       (workspace_id,campaign_id,channel,source,source_reference,captured_at,impressions,reach,clicks,reactions,comments,shares,conversions,spend_minor,currency,notes,recorded_by_membership_id)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       RETURNING ${metricSelect}`,
+      [req.auth.workspaceId,body.campaignId || null,channel,source,sourceReference,capturedAt.toISOString(),
+       values.impressions,values.reach,values.clicks,values.reactions,values.comments,values.shares,
+       values.conversions,values.spendMinor,currency,notes,req.auth.membershipId]
+    );
+    await audit(req,'marketing.metrics.record','marketing_campaign_metrics',result.rows[0].id,{channel,source});
+    return res.status(201).json({data:result.rows[0],meta:{snapshot:true,externallyVerified:false}});
+  } catch (error) { return next(error); }
+});
+
+router.get('/metrics', requireWorkspacePermission('marketing.read'), async (req, res, next) => {
+  const campaignId = text(req.query.campaignId, 80);
+  const channel = String(req.query.channel || '').toLowerCase();
+  if (channel && !metricChannels.includes(channel)) return res.status(400).json({error:{code:'INVALID_CHANNEL',message:'Choose a supported channel.'}});
+  try {
+    const result = await pool.query(
+      `SELECT ${metricSelect} FROM marketing_campaign_metrics
+       WHERE workspace_id=$1 AND ($2='' OR campaign_id::text=$2) AND ($3='' OR channel=$3)
+       ORDER BY captured_at DESC LIMIT 500`,
+      [req.auth.workspaceId,campaignId,channel]
+    );
+    return res.json({data:result.rows,meta:{count:result.rowCount,limit:500,valuesAreSnapshots:true}});
+  } catch (error) { return next(error); }
+});
+
+router.get('/analytics/summary', requireWorkspacePermission('marketing.read'), async (req, res, next) => {
+  try {
+    const [totals, channels, campaigns] = await Promise.all([
+      pool.query(
+        `SELECT count(*)::int AS "snapshotCount",coalesce(sum(impressions),0)::text AS impressions,
+          coalesce(sum(reach),0)::text AS reach,coalesce(sum(clicks),0)::text AS clicks,
+          coalesce(sum(reactions),0)::text AS reactions,coalesce(sum(comments),0)::text AS comments,
+          coalesce(sum(shares),0)::text AS shares,coalesce(sum(conversions),0)::text AS conversions
+         FROM marketing_campaign_metrics WHERE workspace_id=$1`,[req.auth.workspaceId]),
+      pool.query(
+        `SELECT channel,count(*)::int AS "snapshotCount",coalesce(sum(impressions),0)::text AS impressions,
+          coalesce(sum(clicks),0)::text AS clicks,coalesce(sum(conversions),0)::text AS conversions
+         FROM marketing_campaign_metrics WHERE workspace_id=$1 GROUP BY channel ORDER BY channel`,[req.auth.workspaceId]),
+      pool.query(
+        `SELECT c.id,c.title,c.channel,c.status,count(m.id)::int AS "snapshotCount",
+          coalesce(sum(m.impressions),0)::text AS impressions,coalesce(sum(m.clicks),0)::text AS clicks,
+          coalesce(sum(m.conversions),0)::text AS conversions
+         FROM marketing_campaigns c LEFT JOIN marketing_campaign_metrics m
+          ON m.workspace_id=c.workspace_id AND m.campaign_id=c.id
+         WHERE c.workspace_id=$1 GROUP BY c.id ORDER BY c.updated_at DESC LIMIT 100`,[req.auth.workspaceId])
+    ]);
+    return res.json({data:{totals:totals.rows[0],byChannel:channels.rows,campaigns:campaigns.rows},
+      meta:{valuesAreRecordedSnapshots:true,totalsMayIncludeMultipleSnapshotsPerCampaign:true,externalIntegrationsConnected:false}});
+  } catch (error) { return next(error); }
+});
+
+
 export default router;
