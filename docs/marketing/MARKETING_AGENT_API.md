@@ -33,6 +33,19 @@ The profile is workspace-scoped. Keep capability entries factual and update them
 - Manager: read campaigns and brand profile.
 - Employee: no marketing access by default.
 
+
+## Marketing intelligence
+
+Apply migration `database/009_marketing_intelligence.sql` after migration 008. It creates append-only, workspace-scoped campaign metric snapshots. Campaign references are optional; when supplied, the campaign must belong to the same workspace and its channel must match.
+
+- `POST /metrics` records a snapshot. Supported fields: `campaignId` (optional), `channel`, `source` (`manual` or `platform_import`), `sourceReference`, `capturedAt`, `impressions`, `reach`, `clicks`, `reactions`, `comments`, `shares`, `conversions`, `spendMinor`, `currency`, and `notes`. Counts and spend are non-negative whole numbers. Imported snapshots require a source reference. Owner/admin can record metrics through `marketing.manage`.
+- `GET /metrics` lists up to 500 snapshots and supports optional `campaignId` and `channel` filters.
+- `GET /analytics/summary` returns workspace totals, channel aggregates and campaign aggregates.
+
+**Reporting interpretation:** every row is a recorded snapshot. Summary values add snapshots together and may count the same campaign or reporting period more than once. They are not deduplicated people, unique reach, verified conversions, or financial accounting. Spend is stored in minor currency units and should not be compared across currencies without conversion. Source labels are user-entered and do not prove platform authenticity.
+
+The Intelligence tab in `/marketing-agent.html` displays recorded snapshots and allows authorised users to enter manual or report-imported figures. No social network, analytics provider, advertising account or attribution integration is connected. No metrics are fabricated when the workspace has no recorded data.
+
 ## Safety boundaries
 
 Approval is not publication. There is deliberately no publish, send, lead-import, ad-spend or social-network endpoint in this milestone. An approved campaign remains an approved internal record until a separately designed, permission-scoped publishing integration exists.
