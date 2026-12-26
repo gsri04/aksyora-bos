@@ -66,11 +66,15 @@ The agent must never purchase ads, create accounts, impersonate people, scrape p
 
 ### 6. Suggested implementation phases
 - **v0.1:** local draft studio and calendar prototype (implemented).
-- **v0.2:** authenticated backend campaign records, approval queue, audit trail and brand knowledge registry.
-- **v0.3:** approved AI provider integration for research summarisation and draft generation; strict output validation and cost limits.
+- **v0.2:** backend foundation implemented: workspace-scoped campaign records, brand knowledge registry, owner/admin approval workflow, review history and audit events. The migration must be applied in the deployment environment; the standalone prototype UI is not yet connected to these APIs.
+- **v0.3:** connect the marketing UI to authenticated backend storage and review APIs, then add an explicitly configured AI provider for research summarisation and draft generation; strict output validation and cost limits.
 - **v0.4:** connected analytics read-only integrations and performance summaries.
 - **v0.5:** optional publishing integrations with explicit per-post approval, preview, retry safety and audit logs.
 - **v1.0:** controlled campaign orchestration with human approval gates, spend caps and monitoring.
+
+## Backend foundation delivered in v0.2
+
+See [MARKETING_AGENT_API.md](./MARKETING_AGENT_API.md) for endpoint contracts and setup. The backend now stores workspace-scoped brand profiles, campaign drafts, review decisions and audit events. Approval does not publish content. The current UI remains a local browser prototype until the next integration milestone.
 
 ## Acceptance criteria for an actual AI agent
 - It uses an explicitly configured AI provider; no hidden or hard-coded credentials.
