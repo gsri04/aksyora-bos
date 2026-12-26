@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS marketing_campaign_metrics (
   recorded_by_membership_id UUID NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (workspace_id, campaign_id)
-    REFERENCES marketing_campaigns(workspace_id, id) ON DELETE SET NULL,
+    REFERENCES marketing_campaigns(workspace_id, id) ON DELETE SET NULL (campaign_id),
   FOREIGN KEY (workspace_id, recorded_by_membership_id)
     REFERENCES workspace_memberships(workspace_id, id) ON DELETE RESTRICT
 );
