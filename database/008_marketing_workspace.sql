@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS marketing_campaigns (
   reviewed_by_membership_id UUID,
   reviewed_at TIMESTAMPTZ,
   review_note TEXT,
+  UNIQUE (workspace_id, id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (workspace_id, created_by_membership_id)
