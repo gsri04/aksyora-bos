@@ -41,4 +41,4 @@ The server-side claim scanner is a narrow guardrail, not a fact checker or legal
 
 ## Current integration status
 
-The API foundation is implemented, but the standalone `/marketing-agent.html` prototype still saves drafts locally in the browser. The frontend has not yet been connected to these backend routes. Database-backed use also requires the migration to be applied in the user's configured environment.
+The standalone `/marketing-agent.html` prototype now reads the authenticated AKSYORA session token and connects to the workspace campaign and brand-profile APIs. Signed-in users can list, create and edit eligible campaign drafts, submit drafts for human review, and load or update brand positioning, audience, voice and product stage. Without a session, drafts remain local to the browser. The UI does not publish or send content. Database-backed use still requires migration `008_marketing_workspace.sql` to be applied in the configured environment.
