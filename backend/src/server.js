@@ -7,6 +7,7 @@ import { listModules } from './modules/catalog.js';
 import { register, login, authenticate, logout } from './auth/auth.js';
 import hrRoutes from './hr/routes.js';
 import hrOperationsRoutes from './hr/operations.js';
+import marketingRoutes from './marketing/routes.js';
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -47,6 +48,7 @@ app.get('/api/auth/me', authenticate, (req, res) => {
 app.post('/api/auth/logout', authenticate, logout);
 app.use('/api/hr', hrRoutes);
 app.use('/api/hr', hrOperationsRoutes);
+app.use('/api/marketing', marketingRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'The requested API route does not exist.' } });
