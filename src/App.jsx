@@ -222,7 +222,7 @@ function AnalyticsWorkspace({ onBack }) {
   const [busy, setBusy] = useState(false);
   const activeMonths = importedMonths && importedMonths.length ? importedMonths : sampleMonthly;
   const isImported = Boolean(importedMonths && importedMonths.length);
-  const visibleMonths = period === "3 months" ? activeMonths.slice(-3) : activeMonths;
+  const visibleMonths = period === "3 months" ? activeMonths.slice(-3) : activeMonths.slice(-6);
   const values = visibleMonths.map(item => metric === "Revenue" ? item.revenue : item.orders);
   const maxValue = Math.max(...values);
   const totalRevenue = visibleMonths.reduce((sum, item) => sum + item.revenue, 0);
@@ -292,7 +292,7 @@ function AnalyticsWorkspace({ onBack }) {
         {!isImported && <p className="analytics-footnote">Illustrative segment breakdown. Percentages are sample values.</p>}
       </div>
     </div>
-    <div className="analytics-panel analytics-table-panel"><div className="eyebrow">MONTHLY DETAIL</div><h3>Performance register</h3><div className="table-wrap"><table><thead><tr><th>MONTH</th><th>REVENUE</th><th>ORDERS</th><th>AVG. ORDER VALUE</th></tr></thead><tbody>{visibleMonths.map(item => <tr key={item.month}><td><b>{item.month} 2026</b></td><td>{formatINR(item.revenue)}</td><td>{item.orders}</td><td>{formatINR(Math.round(item.revenue / item.orders))}</td></tr>)}</tbody></table></div></div>
+    <div className="analytics-panel analytics-table-panel"><div className="eyebrow">MONTHLY DETAIL</div><h3>Performance register</h3><div className="table-wrap"><table><thead><tr><th>MONTH</th><th>REVENUE</th><th>ORDERS</th><th>AVG. ORDER VALUE</th></tr></thead><tbody>{visibleMonths.map(item => <tr key={item.month}><td><b>{item.month}</b></td><td>{formatINR(item.revenue)}</td><td>{item.orders}</td><td>{formatINR(Math.round(item.revenue / item.orders))}</td></tr>)}</tbody></table></div></div>
     <div className="demo-notice">CSV import runs locally in this browser. Files are not sent to AKSYORA servers. Cloud storage, live refresh, and multi-user reports are not connected.</div>
   </section>;
 }
