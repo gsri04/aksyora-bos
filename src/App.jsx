@@ -115,6 +115,57 @@ function PlannedWorkspace({ name, onBack }) {
 }
 
 
+
+const initialWorkflowItems = [
+  { id: "WF-001", title: "New equipment request", category: "Procurement", owner: "Mira Rao", detail: "Request for a replacement work laptop.", status: "Pending", created: "29 Dec 2026" },
+  { id: "WF-002", title: "Remote work request", category: "People", owner: "Kabir Shah", detail: "One-day remote work request.", status: "Approved", created: "28 Dec 2026" }
+];
+
+function WorkflowsWorkspace() {
+  const [items, setItems] = useDemoStorage("aksyora-demo-workflows-v1", initialWorkflowItems);
+  const [filter, setFilter] = useState("All");
+  const [showForm, setShowForm] = useState(false);
+  const [draft, setDraft] = useState({ title: "", category: "People", owner: "", detail: "" });
+  const [notice, setNotice] = useState("Demo only: workflow records are saved in this browser, not sent to a real approver.");
+  const addRequest = (event) => {
+    event.preventDefault();
+    if (!draft.title.trim() || !draft.owner.trim()) return;
+    const id = "WF-" + String(Date.now()).slice(-5);
+    setItems([{ ...draft, id, title: draft.title.trim(), owner: draft.owner.trim(), detail: draft.detail.trim(), status: "Pending", created: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) }, ...items]);
+    setDraft({ title: "", category: "People", owner: "", detail: "" });
+    setShowForm(false);
+    setNotice("Request added to this browser demo. No notification was sent.");
+  };
+  const decide = (id, status) => {
+    setItems(items.map(item => item.id === id ? { ...item, status } : item));
+    setNotice("Demo decision recorded as " + status + ". No real approval or notification occurred.");
+  };
+  const shown = filter === "All" ? items : items.filter(item => item.status === filter);
+  return <section className="hr-workspace">
+    <div className="hr-heading"><div><div className="eyebrow">PROCESS AUTOMATION</div><h2>Workflows</h2><p>Capture requests, review decisions and keep work moving.</p></div><span className="demo-pill">BROWSER DEMO · NO LIVE APPROVALS</span></div>
+    <div className="hr-stats">
+      <div className="hr-stat"><span>TOTAL REQUESTS</span><strong>{items.length}</strong><small>In this browser demo</small></div>
+      <div className="hr-stat"><span>AWAITING REVIEW</span><strong>{items.filter(item => item.status === "Pending").length}</strong><small>Pending demo decisions</small></div>
+      <div className="hr-stat"><span>COMPLETED</span><strong>{items.filter(item => item.status !== "Pending").length}</strong><small>Approved or declined</small></div>
+    </div>
+    <div className="hr-toolbar"><div className="hr-tabs">{["All", "Pending", "Approved", "Declined"].map(value => <button key={value} className={filter === value ? "hr-tab selected" : "hr-tab"} onClick={() => setFilter(value)}>{value}</button>)}</div><button className="primary" onClick={() => setShowForm(!showForm)}>{showForm ? "Close form" : "+ New request"}</button></div>
+    {showForm && <form className="workflow-form" onSubmit={addRequest}>
+      <label>Request title<input value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} placeholder="e.g. Software access request" maxLength={90} required /></label>
+      <label>Request type<select value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })}><option>People</option><option>Procurement</option><option>Finance</option><option>Operations</option><option>IT support</option></select></label>
+      <label>Requested by<input value={draft.owner} onChange={e => setDraft({ ...draft, owner: e.target.value })} placeholder="Employee name" maxLength={60} required /></label>
+      <label className="workflow-wide">Details<textarea value={draft.detail} onChange={e => setDraft({ ...draft, detail: e.target.value })} placeholder="Add context for the reviewer..." rows="3" maxLength={500} /></label>
+      <button className="primary" type="submit">Submit demo request</button>
+    </form>}
+    <div className="workflow-list">{shown.length ? shown.map(item => <article className="workflow-card" key={item.id}>
+      <div className="workflow-card-top"><span className="eyebrow">{item.category} · {item.id}</span><span className={item.status === "Approved" ? "active-status" : item.status === "Declined" ? "rejected-status" : "pending-status"}>{item.status}</span></div>
+      <h3>{item.title}</h3><p>{item.detail || "No additional details provided."}</p>
+      <div className="workflow-meta"><span>Requested by <b>{item.owner}</b></span><span>{item.created}</span></div>
+      {item.status === "Pending" && <div className="action-group workflow-actions"><button className="mini-action" onClick={() => decide(item.id, "Approved")}>Approve</button><button className="mini-action muted-action" onClick={() => decide(item.id, "Declined")}>Decline</button></div>}
+    </article>) : <div className="empty-state"><strong>No requests in this view</strong><p>Choose another filter or create a new request.</p></div>}</div>
+    <div className="demo-notice">ⓘ {notice} Workflow routing, approver identities, audit logs and email alerts are not connected yet.</div>
+  </section>;
+}
+
 function SettingsWorkspace() {
   const [workspace, setWorkspace] = useDemoStorage("aksyora-demo-workspace-v1", { name: "Starter workspace", timezone: "Asia/Kolkata" });
   const [draft, setDraft] = useState(workspace.name);
@@ -151,7 +202,7 @@ export default function App() {
   const [active, setActive] = useState("Overview");
   const [query, setQuery] = useState("");
   const visible = useMemo(() => modules.filter(m => (m.name + m.desc).toLowerCase().includes(query.toLowerCase())), [query]);
-  const openPeople = active === "People & HR";
+  const openPeople = active === "People & HR";\n  const openWorkflows = active === "Workflows";
   return <div className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark">A</div><div><strong>AKSYORA</strong><small>BUSINESS OS</small></div></div>
@@ -163,7 +214,7 @@ export default function App() {
     </aside>
     <main className="main">
       <header className="topbar"><span>Workspace / {active}</span><div className="top-right"><span className="status-dot"></span> Preview environment <div className="avatar small">S</div></div></header>
-      {openPeople ? <PeopleWorkspace onBack={() => setActive("Modules")} /> : active === "Settings" ? <SettingsWorkspace /> : modules.some(m => m.name === active) ? <PlannedWorkspace name={active} onBack={() => setActive("Overview")} /> : <>
+      {openPeople ? <PeopleWorkspace onBack={() => setActive("Modules")} /> : openWorkflows ? <WorkflowsWorkspace /> : active === "Settings" ? <SettingsWorkspace /> : modules.some(m => m.name === active) ? <PlannedWorkspace name={active} onBack={() => setActive("Overview")} /> : <>
         <section className="hero">
           <div className="eyebrow">ONE PLATFORM. EVERY BUSINESS.</div>
           <h1>Good work starts<br/><em>with clarity.</em></h1>
