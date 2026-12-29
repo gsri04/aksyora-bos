@@ -248,6 +248,19 @@ function AnalyticsWorkspace({ onBack }) {
   const totalRevenue = visibleMonths.reduce((sum, item) => sum + item.revenue, 0);
   const totalOrders = visibleMonths.reduce((sum, item) => sum + item.orders, 0);
   const averageOrder = Math.round(totalRevenue / Math.max(totalOrders, 1));
+  const loadSampleCsv = async () => {
+    setBusy(true);
+    setImportMessage("");
+    try {
+      const response = await fetch("https://raw.githubusercontent.com/gsri04/ba-analytics-showcase-of-srija/main/01_Sales_Performance_Analysis/sales_orders_sample.csv");
+      if (!response.ok) throw new Error("Could not retrieve the sample CSV. Please try the file upload instead.");
+      const file = new File([await response.text()], "sales_orders_sample.csv", { type: "text/csv" });
+      await importCsv({ target: { files: [file], value: "" } });
+    } catch (error) {
+      setBusy(false);
+      setImportMessage(error.message || "Could not load the sample CSV.");
+    }
+  };
   const importCsv = async (event) => {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
@@ -324,7 +337,7 @@ function AnalyticsWorkspace({ onBack }) {
   return <section className="hr-workspace analytics-workspace">
     <div className="hr-heading"><div><button className="back-link" onClick={onBack}>← All modules</button><div className="eyebrow">BUSINESS INTELLIGENCE</div><h2>Business Analytics</h2><p>A decision workspace for tracking performance and spotting movement.</p></div><span className="demo-pill">{isImported ? "YOUR CSV · BROWSER ONLY" : "ILLUSTRATIVE SAMPLE DATA"}</span></div>
     <div className="analytics-warning">ⓘ {isImported ? "Showing your imported CSV data. It is stored in this browser only and has not been uploaded to a cloud database." : "These figures are fictional examples. Import a CSV to view your own data. Nothing is sent to a server."}</div>
-    <div className="analytics-import-panel"><div><div className="eyebrow">BRING YOUR DATA</div><h3>Import a CSV file</h3><p>Required columns: <b>Month</b> and <b>Revenue</b>. Optional: <b>Orders</b>. Rows with the same month are combined.</p></div><label className="analytics-upload">{busy ? "Reading file…" : "Choose CSV"}<input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={busy} /></label>{isImported && <button className="quiet analytics-reset" onClick={() => { setImportedMonths(null); setImportedBreakdowns(null); setImportMessage("Returned to illustrative sample data."); }}>Use sample data</button>}{importMessage && <div className="analytics-import-message">{importMessage}</div>}</div>
+    <div className="analytics-import-panel"><div><div className="eyebrow">BRING YOUR DATA</div><h3>Import a CSV file</h3><p>Required columns: <b>Month</b> and <b>Revenue</b>. Optional: <b>Orders</b>. Rows with the same month are combined.</p></div><label className="analytics-upload">{busy ? "Reading file…" : "Choose CSV"}<input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={busy} /></label><button className="quiet analytics-reset" type="button" onClick={loadSampleCsv} disabled={busy}>{busy ? "Loading…" : "Load AKSYORA sample data"}</button>{isImported && <button className="quiet analytics-reset" onClick={() => { setImportedMonths(null); setImportedBreakdowns(null); setImportMessage("Returned to illustrative sample data."); }}>Use sample data</button>}{importMessage && <div className="analytics-import-message">{importMessage}</div>}</div>
     <div className="analytics-controls"><div className="hr-tabs">{["3 months", "6 months"].map(value => <button key={value} className={period === value ? "hr-tab selected" : "hr-tab"} onClick={() => setPeriod(value)}>{value}</button>)}</div><span className="analytics-period">Reporting view · {period}</span></div>
     {isImported && hasDimensionFilters && <div className="analytics-filter-row"><label>Region<select value={selectedRegion} onChange={e => setSelectedRegion(e.target.value)}><option>All regions</option>{regionOptions.map(value => <option key={value}>{value}</option>)}</select></label><label>Category<select value={selectedCategory} onChange={e => setSelectedCategory(e.target.value)}><option>All categories</option>{categoryOptions.map(value => <option key={value}>{value}</option>)}</select></label><button className="quiet" onClick={() => { setSelectedRegion("All regions"); setSelectedCategory("All categories"); }}>Clear filters</button></div>}
     <div className="hr-stats analytics-kpis">
