@@ -239,7 +239,7 @@ function AnalyticsWorkspace({ onBack }) {
       if (lines.length < 2) throw new Error("The CSV needs a header row and at least one data row.");
       const headers = splitCsvLine(lines[0]).map(value => value.toLowerCase().replace(/[^a-z0-9]/g, ""));
       const monthIndex = headers.findIndex(value => ["month", "date", "orderdate", "period"].includes(value));
-      const revenueIndex = headers.findIndex(value => ["revenue", "sales", "netsales", "netrevenue", "revenueinr", "netsalesinr"].includes(value));
+      const revenueIndex = headers.findIndex(value => ["revenue", "sales", "netsales", "netrevenue", "netrevenueinr", "revenueinr", "netsalesinr"].includes(value));
       const ordersIndex = headers.findIndex(value => ["orders", "ordercount", "transactions"].includes(value));
       const orderIdIndex = headers.findIndex(value => ["orderid", "transactionid"].includes(value));
       const isDateColumn = ["date", "orderdate"].includes(headers[monthIndex]);
