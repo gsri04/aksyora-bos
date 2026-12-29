@@ -241,21 +241,30 @@ function AnalyticsWorkspace({ onBack }) {
       const monthIndex = headers.findIndex(value => ["month", "date", "orderdate", "period"].includes(value));
       const revenueIndex = headers.findIndex(value => ["revenue", "sales", "netsales", "netrevenue", "revenueinr", "netsalesinr"].includes(value));
       const ordersIndex = headers.findIndex(value => ["orders", "ordercount", "transactions"].includes(value));
+      const orderIdIndex = headers.findIndex(value => ["orderid", "transactionid"].includes(value));
+      const isDateColumn = ["date", "orderdate"].includes(headers[monthIndex]);
       if (monthIndex < 0 || revenueIndex < 0) throw new Error("Required columns not found. Include Month and Revenue. Orders is optional.");
       const grouped = new Map();
       lines.slice(1).forEach(line => {
         const cells = splitCsvLine(line);
         const monthRaw = cells[monthIndex] || "";
-        const month = monthRaw.trim();
+        const parsedDate = isDateColumn ? new Date(monthRaw) : null;
+        const month = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : monthRaw.trim();
         const revenue = Number(String(cells[revenueIndex] || "").replace(/[₹,$\s]/g, ""));
         const ordersRaw = ordersIndex >= 0 ? Number(String(cells[ordersIndex] || "").replace(/[,\\s]/g, "")) : 1;
         if (!month || !Number.isFinite(revenue) || !Number.isFinite(ordersRaw) || ordersRaw < 0) return;
-        const current = grouped.get(month) || { month, revenue: 0, orders: 0 };
+        const current = grouped.get(month) || { month, revenue: 0, orders: 0, rowCount: 0, orderIds: new Set() };
         current.revenue += revenue;
-        current.orders += ordersRaw;
+        current.rowCount += 1;
+        if (ordersIndex >= 0) current.orders += ordersRaw;
+        if (orderIdIndex >= 0 && cells[orderIdIndex]) current.orderIds.add(cells[orderIdIndex].trim());
         grouped.set(month, current);
       });
-      const rows = [...grouped.values()].filter(item => item.orders > 0).slice(-24);
+      const rows = [...grouped.values()].map(item => ({
+        month: item.month,
+        revenue: item.revenue,
+        orders: ordersIndex >= 0 ? item.orders : orderIdIndex >= 0 ? item.orderIds.size : item.rowCount
+      })).filter(item => item.orders > 0).slice(-24);
       if (!rows.length) throw new Error("No usable rows found. Check that Month, Revenue and optional Orders contain valid values.");
       setImportedMonths(rows);
       setPeriod(rows.length > 3 ? "6 months" : "3 months");
