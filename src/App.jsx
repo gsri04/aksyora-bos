@@ -114,6 +114,39 @@ function PlannedWorkspace({ name, onBack }) {
   </section>;
 }
 
+
+function SettingsWorkspace() {
+  const [workspace, setWorkspace] = useDemoStorage("aksyora-demo-workspace-v1", { name: "Starter workspace", timezone: "Asia/Kolkata" });
+  const [draft, setDraft] = useState(workspace.name);
+  const [saved, setSaved] = useState(false);
+  const save = (event) => {
+    event.preventDefault();
+    if (!draft.trim()) return;
+    setWorkspace({ ...workspace, name: draft.trim() });
+    setSaved(true);
+  };
+  return <section className="hr-workspace">
+    <div className="hr-heading"><div><div className="eyebrow">WORKSPACE CONTROL</div><h2>Settings</h2><p>Manage the local preview identity and understand what is not connected yet.</p></div><span className="demo-pill">LOCAL PREVIEW SETTINGS</span></div>
+    <div className="settings-grid">
+      <form className="settings-panel" onSubmit={save}>
+        <div className="eyebrow">GENERAL</div><h3>Workspace profile</h3><p>Choose the name shown in this browser preview.</p>
+        <label>Workspace name<input value={draft} onChange={e => { setDraft(e.target.value); setSaved(false); }} maxLength={48} required /></label>
+        <div className="settings-meta"><span>Time zone</span><strong>India Standard Time (Asia/Kolkata)</strong></div>
+        <button className="primary" type="submit">Save preview settings</button>
+        {saved && <small className="settings-saved">Saved in this browser.</small>}
+      </form>
+      <div className="settings-panel">
+        <div className="eyebrow">PLATFORM STATUS</div><h3>What is connected?</h3>
+        <div className="connection-row"><span><i className="connection-dot local"></i>Browser demo storage</span><b>Available</b></div>
+        <div className="connection-row"><span><i className="connection-dot off"></i>Cloud database</span><b>Not connected</b></div>
+        <div className="connection-row"><span><i className="connection-dot off"></i>Sign-in and user roles</span><b>Not active</b></div>
+        <div className="connection-row"><span><i className="connection-dot off"></i>Email notifications</span><b>Not active</b></div>
+        <p className="settings-footnote">This page changes only the preview stored in this browser. It does not create an organisation, invite users, or change live account permissions.</p>
+      </div>
+    </div>
+  </section>;
+}
+
 export default function App() {
   const [active, setActive] = useState("Overview");
   const [query, setQuery] = useState("");
@@ -130,7 +163,7 @@ export default function App() {
     </aside>
     <main className="main">
       <header className="topbar"><span>Workspace / {active}</span><div className="top-right"><span className="status-dot"></span> Preview environment <div className="avatar small">S</div></div></header>
-      {openPeople ? <PeopleWorkspace onBack={() => setActive("Modules")} /> : modules.some(m => m.name === active) ? <PlannedWorkspace name={active} onBack={() => setActive("Overview")} /> : <>
+      {openPeople ? <PeopleWorkspace onBack={() => setActive("Modules")} /> : active === "Settings" ? <SettingsWorkspace /> : modules.some(m => m.name === active) ? <PlannedWorkspace name={active} onBack={() => setActive("Overview")} /> : <>
         <section className="hero">
           <div className="eyebrow">ONE PLATFORM. EVERY BUSINESS.</div>
           <h1>Good work starts<br/><em>with clarity.</em></h1>
