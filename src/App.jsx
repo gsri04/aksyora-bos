@@ -251,7 +251,7 @@ function AnalyticsWorkspace({ onBack }) {
         const parsedDate = isDateColumn ? new Date(monthRaw) : null;
         const month = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : monthRaw.trim();
         const revenue = Number(String(cells[revenueIndex] || "").replace(/[₹,$\s]/g, ""));
-        const ordersRaw = ordersIndex >= 0 ? Number(String(cells[ordersIndex] || "").replace(/[,\\s]/g, "")) : 1;
+        const ordersRaw = ordersIndex >= 0 ? Number(String(cells[ordersIndex] || "").replace(/[,\s]/g, "")) : 1;
         if (!month || !Number.isFinite(revenue) || !Number.isFinite(ordersRaw) || ordersRaw < 0) return;
         const current = grouped.get(month) || { month, revenue: 0, orders: 0, rowCount: 0, orderIds: new Set() };
         current.revenue += revenue;
