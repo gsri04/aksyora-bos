@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 const modules = [
   { name: "People & HR", tag: "PEOPLE", desc: "Employee lifecycle, attendance, leave and payroll workflows.", icon: "✳", status: "In progress" },
@@ -19,14 +19,33 @@ const initialLeaves = [
   { id: 2, name: "Kabir Shah", type: "Sick leave", dates: "15 Jan", status: "Pending" }
 ];
 
+function useDemoStorage(key, fallback) {
+  const [value, setValue] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(key);
+      return saved ? JSON.parse(saved) : fallback;
+    } catch {
+      return fallback;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // The demo remains usable if browser storage is unavailable.
+    }
+  }, [key, value]);
+  return [value, setValue];
+}
+
 function PeopleWorkspace({ onBack }) {
   const [tab, setTab] = useState("Employees");
-  const [employees, setEmployees] = useState(initialEmployees);
-  const [leaves, setLeaves] = useState(initialLeaves);
-  const [attendance, setAttendance] = useState({});
+  const [employees, setEmployees] = useDemoStorage("aksyora-demo-employees-v1", initialEmployees);
+  const [leaves, setLeaves] = useDemoStorage("aksyora-demo-leaves-v1", initialLeaves);
+  const [attendance, setAttendance] = useDemoStorage("aksyora-demo-attendance-v1", {});
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: "", role: "", department: "" });
-  const [notice, setNotice] = useState("Demo workspace: changes are temporary and reset when this page reloads.");
+  const [notice, setNotice] = useState("Demo workspace: changes are saved in this browser only. This is not secure production HR storage.");
 
   const addEmployee = (event) => {
     event.preventDefault();
@@ -35,21 +54,21 @@ function PeopleWorkspace({ onBack }) {
     setEmployees([...employees, { id, ...form, status: "Active" }]);
     setForm({ name: "", role: "", department: "" });
     setShowForm(false);
-    setNotice("Employee added to this demo session.");
+    setNotice("Employee saved in this browser demo.");
   };
   const markAttendance = (id, value) => {
     setAttendance({ ...attendance, [id]: value });
-    setNotice("Attendance updated for this demo session.");
+    setNotice("Attendance saved in this browser demo.");
   };
   const updateLeave = (id, status) => {
     setLeaves(leaves.map(item => item.id === id ? { ...item, status } : item));
-    setNotice("Leave request " + status.toLowerCase() + " in this demo session.");
+    setNotice("Leave request " + status.toLowerCase() + " in this browser demo.");
   };
 
   return <div className="hr-workspace">
     <div className="hr-heading">
       <div><button className="back-link" onClick={onBack}>← All modules</button><div className="eyebrow">PEOPLE OPERATIONS</div><h2>People & HR</h2><p>Manage the employee experience from one workspace.</p></div>
-      <span className="demo-pill">DEMO · NOT CONNECTED TO A DATABASE</span>
+      <span className="demo-pill">BROWSER DEMO · NOT PRODUCTION STORAGE</span>
     </div>
     <div className="hr-stats">
       <div className="hr-stat"><span>TEAM MEMBERS</span><strong>{employees.length}</strong><small>In this demo workspace</small></div>
@@ -100,7 +119,7 @@ export default function App() {
         <section className="section-head"><div><div className="eyebrow">YOUR COMMAND CANVAS</div><h2>{active === "Overview" ? "A clearer view of work." : active}</h2><p>Start with the essentials. Expand as your business grows.</p></div><div className="search"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a module..." /></div></section>
         <section className="module-grid">{visible.map(m=><article className="module-card" key={m.name}><div className="card-top"><div className="module-icon">{m.icon}</div><span className={m.status === "In progress" ? "pill foundation" : "pill"}>{m.status}</span></div><div className="eyebrow">{m.tag}</div><h3>{m.name}</h3><p>{m.desc}</p><button className="card-link" onClick={() => setActive(m.name)}>Open workspace <span>↗</span></button></article>)}</section>
       </>}
-      <footer><span>AKSYORA <b>·</b> BUILDING A BETTER WAY TO WORK</span><span>V0.2 HR WORKSPACE PREVIEW</span></footer>
+      <footer><span>AKSYORA <b>·</b> BUILDING A BETTER WAY TO WORK</span><span>V0.3 BROWSER-SAVED HR DEMO</span></footer>
     </main>
   </div>;
 }
