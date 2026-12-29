@@ -218,6 +218,7 @@ function AnalyticsWorkspace({ onBack }) {
   const [period, setPeriod] = useState("6 months");
   const [metric, setMetric] = useState("Revenue");
   const [importedMonths, setImportedMonths] = useDemoStorage("aksyora-demo-analytics-import-v1", null);
+  const [importedBreakdowns, setImportedBreakdowns] = useDemoStorage("aksyora-demo-analytics-breakdowns-v1", null);
   const [importMessage, setImportMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const activeMonths = importedMonths && importedMonths.length ? importedMonths : sampleMonthly;
@@ -242,9 +243,16 @@ function AnalyticsWorkspace({ onBack }) {
       const revenueIndex = headers.findIndex(value => ["revenue", "sales", "netsales", "netrevenue", "netrevenueinr", "revenueinr", "netsalesinr"].includes(value));
       const ordersIndex = headers.findIndex(value => ["orders", "ordercount", "transactions"].includes(value));
       const orderIdIndex = headers.findIndex(value => ["orderid", "transactionid"].includes(value));
+      const regionIndex = headers.findIndex(value => ["region", "salesregion", "territory"].includes(value));
+      const categoryIndex = headers.findIndex(value => ["category", "productcategory", "segment"].includes(value));
+      const profitIndex = headers.findIndex(value => ["profit", "estimatedprofit", "estimatedprofitinr", "netprofit"].includes(value));
       const isDateColumn = ["date", "orderdate"].includes(headers[monthIndex]);
       if (monthIndex < 0 || revenueIndex < 0) throw new Error("Required columns not found. Include Month and Revenue. Orders is optional.");
       const grouped = new Map();
+      const regionTotals = new Map();
+      const categoryTotals = new Map();
+      let totalProfit = 0;
+      let profitRows = 0;
       lines.slice(1).forEach(line => {
         const cells = splitCsvLine(line);
         const monthRaw = cells[monthIndex] || "";
@@ -256,6 +264,14 @@ function AnalyticsWorkspace({ onBack }) {
         const current = grouped.get(month) || { month, revenue: 0, orders: 0, rowCount: 0, orderIds: new Set() };
         current.revenue += revenue;
         current.rowCount += 1;
+        const region = regionIndex >= 0 ? (cells[regionIndex] || "").trim() : "";
+        const category = categoryIndex >= 0 ? (cells[categoryIndex] || "").trim() : "";
+        if (region) regionTotals.set(region, (regionTotals.get(region) || 0) + revenue);
+        if (category) categoryTotals.set(category, (categoryTotals.get(category) || 0) + revenue);
+        if (profitIndex >= 0) {
+          const profit = Number(String(cells[profitIndex] || "").replace(/[₹,$\\s]/g, ""));
+          if (Number.isFinite(profit) && cells[profitIndex] !== "") { totalProfit += profit; profitRows += 1; }
+        }
         if (ordersIndex >= 0) current.orders += ordersRaw;
         if (orderIdIndex >= 0 && cells[orderIdIndex]) current.orderIds.add(cells[orderIdIndex].trim());
         grouped.set(month, current);
@@ -267,6 +283,11 @@ function AnalyticsWorkspace({ onBack }) {
       })).filter(item => item.orders > 0).slice(-24);
       if (!rows.length) throw new Error("No usable rows found. Check that Month, Revenue and optional Orders contain valid values.");
       setImportedMonths(rows);
+      setImportedBreakdowns({
+        regions: [...regionTotals.entries()].map(([name, revenue]) => ({ name, revenue })).sort((a,b) => b.revenue-a.revenue),
+        categories: [...categoryTotals.entries()].map(([name, revenue]) => ({ name, revenue })).sort((a,b) => b.revenue-a.revenue),
+        totalProfit: profitRows ? totalProfit : null
+      });
       setPeriod(rows.length > 3 ? "6 months" : "3 months");
       setImportMessage("Imported " + rows.length + " reporting periods from " + file.name + ". Data is saved only in this browser.");
     } catch (error) {
@@ -279,12 +300,13 @@ function AnalyticsWorkspace({ onBack }) {
   return <section className="hr-workspace analytics-workspace">
     <div className="hr-heading"><div><button className="back-link" onClick={onBack}>← All modules</button><div className="eyebrow">BUSINESS INTELLIGENCE</div><h2>Business Analytics</h2><p>A decision workspace for tracking performance and spotting movement.</p></div><span className="demo-pill">{isImported ? "YOUR CSV · BROWSER ONLY" : "ILLUSTRATIVE SAMPLE DATA"}</span></div>
     <div className="analytics-warning">ⓘ {isImported ? "Showing your imported CSV data. It is stored in this browser only and has not been uploaded to a cloud database." : "These figures are fictional examples. Import a CSV to view your own data. Nothing is sent to a server."}</div>
-    <div className="analytics-import-panel"><div><div className="eyebrow">BRING YOUR DATA</div><h3>Import a CSV file</h3><p>Required columns: <b>Month</b> and <b>Revenue</b>. Optional: <b>Orders</b>. Rows with the same month are combined.</p></div><label className="analytics-upload">{busy ? "Reading file…" : "Choose CSV"}<input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={busy} /></label>{isImported && <button className="quiet analytics-reset" onClick={() => { setImportedMonths(null); setImportMessage("Returned to illustrative sample data."); }}>Use sample data</button>}{importMessage && <div className="analytics-import-message">{importMessage}</div>}</div>
+    <div className="analytics-import-panel"><div><div className="eyebrow">BRING YOUR DATA</div><h3>Import a CSV file</h3><p>Required columns: <b>Month</b> and <b>Revenue</b>. Optional: <b>Orders</b>. Rows with the same month are combined.</p></div><label className="analytics-upload">{busy ? "Reading file…" : "Choose CSV"}<input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={busy} /></label>{isImported && <button className="quiet analytics-reset" onClick={() => { setImportedMonths(null); setImportedBreakdowns(null); setImportMessage("Returned to illustrative sample data."); }}>Use sample data</button>}{importMessage && <div className="analytics-import-message">{importMessage}</div>}</div>
     <div className="analytics-controls"><div className="hr-tabs">{["3 months", "6 months"].map(value => <button key={value} className={period === value ? "hr-tab selected" : "hr-tab"} onClick={() => setPeriod(value)}>{value}</button>)}</div><span className="analytics-period">Reporting view · {period}</span></div>
     <div className="hr-stats analytics-kpis">
       <div className="hr-stat"><span>REVENUE IN PERIOD</span><strong>{formatINR(totalRevenue)}</strong><small>{isImported ? "From imported CSV" : "Illustrative net sales"}</small></div>
       <div className="hr-stat"><span>ORDERS</span><strong>{totalOrders.toLocaleString("en-IN")}</strong><small>{isImported ? "From imported CSV" : "Sample completed orders"}</small></div>
       <div className="hr-stat"><span>AVERAGE ORDER VALUE</span><strong>{formatINR(averageOrder)}</strong><small>{isImported ? "Imported revenue ÷ orders" : "Revenue ÷ orders"}</small></div>
+      <div className="hr-stat"><span>ESTIMATED PROFIT</span><strong>{isImported && importedBreakdowns?.totalProfit != null ? formatINR(importedBreakdowns.totalProfit) : "—"}</strong><small>{isImported && importedBreakdowns?.totalProfit != null ? "From imported profit column" : "Import a profit column to calculate"}</small></div>
     </div>
     <div className="analytics-grid">
       <div className="analytics-panel">
@@ -295,10 +317,11 @@ function AnalyticsWorkspace({ onBack }) {
         <p className="analytics-footnote">{metric === "Revenue" ? "Values shown in INR, rounded to thousands on the chart." : "Order counts by month."} Select a metric to change the chart.</p>
       </div>
       <div className="analytics-panel">
-        <div className="eyebrow">REVENUE MIX</div><h3>By business segment</h3>
-        <div className="segment-list">{!isImported && sampleSegments.map(item => <div className="segment-row" key={item.name}><div className="segment-label"><b>{item.name}</b><span>{item.share}%</span></div><div className="segment-track"><div className="segment-fill" style={{width:item.share + "%"}}></div></div><small>{formatINR(item.revenue)}</small></div>)}
-        {isImported && <p className="analytics-footnote">Segment breakdown will appear when a Segment or Category column is supported in a future import update. No sample breakdown is mixed into your uploaded results.</p>}</div>
-        {!isImported && <p className="analytics-footnote">Illustrative segment breakdown. Percentages are sample values.</p>}
+        <div className="eyebrow">IMPORTED DIMENSIONS</div><h3>Category & region performance</h3>
+        {isImported && (importedBreakdowns?.categories?.length || importedBreakdowns?.regions?.length) ? <div className="dimension-columns">
+          <div><b className="dimension-heading">Top categories</b>{(importedBreakdowns.categories || []).slice(0,5).map(item => <div className="dimension-row" key={item.name}><span>{item.name}</span><strong>{formatINR(item.revenue)}</strong></div>)}</div>
+          <div><b className="dimension-heading">Regions</b>{(importedBreakdowns.regions || []).slice(0,5).map(item => <div className="dimension-row" key={item.name}><span>{item.name}</span><strong>{formatINR(item.revenue)}</strong></div>)}</div>
+        </div> : isImported ? <p className="analytics-footnote">Your CSV does not include recognised Category or Region columns. Add either column to see its revenue breakdown.</p> : <><div className="segment-list">{sampleSegments.map(item => <div className="segment-row" key={item.name}><div className="segment-label"><b>{item.name}</b><span>{item.share}%</span></div><div className="segment-track"><div className="segment-fill" style={{width:item.share + "%"}}></div></div><small>{formatINR(item.revenue)}</small></div>)}</div><p className="analytics-footnote">Illustrative segment breakdown. Percentages are sample values.</p></>}
       </div>
     </div>
     <div className="analytics-panel analytics-table-panel"><div className="eyebrow">MONTHLY DETAIL</div><h3>Performance register</h3><div className="table-wrap"><table><thead><tr><th>MONTH</th><th>REVENUE</th><th>ORDERS</th><th>AVG. ORDER VALUE</th></tr></thead><tbody>{visibleMonths.map(item => <tr key={item.month}><td><b>{item.month}</b></td><td>{formatINR(item.revenue)}</td><td>{item.orders}</td><td>{formatINR(Math.round(item.revenue / item.orders))}</td></tr>)}</tbody></table></div></div>
