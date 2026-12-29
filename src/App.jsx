@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 
 const modules = [
-  { name: "People & HR", tag: "PEOPLE", desc: "Employee lifecycle, attendance, leave and payroll workflows.", icon: "✳", status: "Foundation" },
+  { name: "People & HR", tag: "PEOPLE", desc: "Employee lifecycle, attendance, leave and payroll workflows.", icon: "✳", status: "In progress" },
   { name: "Business Analytics", tag: "INSIGHTS", desc: "Turn operational data into clear, decision-ready insight.", icon: "◫", status: "Planned" },
   { name: "Work Management", tag: "DELIVERY", desc: "Projects, tasks, approvals and team execution in one place.", icon: "▦", status: "Planned" },
   { name: "Operations", tag: "OPERATIONS", desc: "Standardise recurring work, requests and service processes.", icon: "⌘", status: "Planned" },
@@ -9,10 +9,75 @@ const modules = [
   { name: "Administration", tag: "CONTROL", desc: "Workspace settings, roles and access controls.", icon: "⚙", status: "Planned" }
 ];
 
+const initialEmployees = [
+  { id: "AK-001", name: "Aarav Mehta", role: "HR Executive", department: "People", status: "Active" },
+  { id: "AK-002", name: "Mira Rao", role: "Business Analyst", department: "Analytics", status: "Active" },
+  { id: "AK-003", name: "Kabir Shah", role: "Operations Associate", department: "Operations", status: "Active" }
+];
+const initialLeaves = [
+  { id: 1, name: "Mira Rao", type: "Casual leave", dates: "12–13 Jan", status: "Pending" },
+  { id: 2, name: "Kabir Shah", type: "Sick leave", dates: "15 Jan", status: "Pending" }
+];
+
+function PeopleWorkspace({ onBack }) {
+  const [tab, setTab] = useState("Employees");
+  const [employees, setEmployees] = useState(initialEmployees);
+  const [leaves, setLeaves] = useState(initialLeaves);
+  const [attendance, setAttendance] = useState({});
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ name: "", role: "", department: "" });
+  const [notice, setNotice] = useState("Demo workspace: changes are temporary and reset when this page reloads.");
+
+  const addEmployee = (event) => {
+    event.preventDefault();
+    if (!form.name.trim() || !form.role.trim() || !form.department.trim()) return;
+    const id = "AK-" + String(employees.length + 1).padStart(3, "0");
+    setEmployees([...employees, { id, ...form, status: "Active" }]);
+    setForm({ name: "", role: "", department: "" });
+    setShowForm(false);
+    setNotice("Employee added to this demo session.");
+  };
+  const markAttendance = (id, value) => {
+    setAttendance({ ...attendance, [id]: value });
+    setNotice("Attendance updated for this demo session.");
+  };
+  const updateLeave = (id, status) => {
+    setLeaves(leaves.map(item => item.id === id ? { ...item, status } : item));
+    setNotice("Leave request " + status.toLowerCase() + " in this demo session.");
+  };
+
+  return <div className="hr-workspace">
+    <div className="hr-heading">
+      <div><button className="back-link" onClick={onBack}>← All modules</button><div className="eyebrow">PEOPLE OPERATIONS</div><h2>People & HR</h2><p>Manage the employee experience from one workspace.</p></div>
+      <span className="demo-pill">DEMO · NOT CONNECTED TO A DATABASE</span>
+    </div>
+    <div className="hr-stats">
+      <div className="hr-stat"><span>TEAM MEMBERS</span><strong>{employees.length}</strong><small>In this demo workspace</small></div>
+      <div className="hr-stat"><span>MARKED PRESENT</span><strong>{Object.values(attendance).filter(v => v === "Present").length}</strong><small>Today's demo attendance</small></div>
+      <div className="hr-stat"><span>PENDING LEAVES</span><strong>{leaves.filter(l => l.status === "Pending").length}</strong><small>Awaiting a decision</small></div>
+    </div>
+    <div className="hr-toolbar">
+      <div className="hr-tabs">{["Employees", "Attendance", "Leave requests"].map(item => <button key={item} className={tab === item ? "hr-tab selected" : "hr-tab"} onClick={() => setTab(item)}>{item}</button>)}</div>
+      {tab === "Employees" && <button className="primary" onClick={() => setShowForm(!showForm)}>{showForm ? "Close form" : "+ Add employee"}</button>}
+    </div>
+    {showForm && tab === "Employees" && <form className="employee-form" onSubmit={addEmployee}>
+      <label>Full name<input value={form.name} onChange={e => setForm({...form,name:e.target.value})} placeholder="e.g. Ananya Sharma" required /></label>
+      <label>Job title<input value={form.role} onChange={e => setForm({...form,role:e.target.value})} placeholder="e.g. HR Associate" required /></label>
+      <label>Department<input value={form.department} onChange={e => setForm({...form,department:e.target.value})} placeholder="e.g. Human Resources" required /></label>
+      <button className="primary" type="submit">Save employee</button>
+    </form>}
+    {tab === "Employees" && <div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>EMPLOYEE ID</th><th>ROLE</th><th>DEPARTMENT</th><th>STATUS</th></tr></thead><tbody>{employees.map(person => <tr key={person.id}><td><b>{person.name}</b></td><td>{person.id}</td><td>{person.role}</td><td>{person.department}</td><td><span className="active-status">{person.status}</span></td></tr>)}</tbody></table></div>}
+    {tab === "Attendance" && <div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>DEPARTMENT</th><th>ATTENDANCE</th><th>ACTION</th></tr></thead><tbody>{employees.map(person => <tr key={person.id}><td><b>{person.name}</b><small className="cell-sub">{person.id}</small></td><td>{person.department}</td><td><span className={attendance[person.id] ? "active-status" : "pending-status"}>{attendance[person.id] || "Not marked"}</span></td><td><div className="action-group"><button className="mini-action" onClick={() => markAttendance(person.id,"Present")}>Present</button><button className="mini-action muted-action" onClick={() => markAttendance(person.id,"Absent")}>Absent</button></div></td></tr>)}</tbody></table></div>}
+    {tab === "Leave requests" && <div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>LEAVE TYPE</th><th>DATES</th><th>STATUS</th><th>DECISION</th></tr></thead><tbody>{leaves.map(item => <tr key={item.id}><td><b>{item.name}</b></td><td>{item.type}</td><td>{item.dates}</td><td><span className={item.status === "Approved" ? "active-status" : item.status === "Rejected" ? "rejected-status" : "pending-status"}>{item.status}</span></td><td>{item.status === "Pending" ? <div className="action-group"><button className="mini-action" onClick={() => updateLeave(item.id,"Approved")}>Approve</button><button className="mini-action muted-action" onClick={() => updateLeave(item.id,"Rejected")}>Decline</button></div> : "Decision recorded"}</td></tr>)}</tbody></table></div>}
+    <div className="demo-notice">ⓘ {notice}</div>
+  </div>;
+}
+
 export default function App() {
   const [active, setActive] = useState("Overview");
   const [query, setQuery] = useState("");
   const visible = useMemo(() => modules.filter(m => (m.name + m.desc).toLowerCase().includes(query.toLowerCase())), [query]);
+  const openPeople = active === "People & HR";
   return <div className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark">A</div><div><strong>AKSYORA</strong><small>BUSINESS OS</small></div></div>
@@ -24,16 +89,18 @@ export default function App() {
     </aside>
     <main className="main">
       <header className="topbar"><span>Workspace / {active}</span><div className="top-right"><span className="status-dot"></span> Preview environment <div className="avatar small">S</div></div></header>
-      <section className="hero">
-        <div className="eyebrow">ONE PLATFORM. EVERY BUSINESS.</div>
-        <h1>Good work starts<br/><em>with clarity.</em></h1>
-        <p>Your connected workspace for people, processes and better business decisions.</p>
-        <div className="hero-actions"><button className="primary" onClick={() => setActive("Modules")}>Explore modules <span>↗</span></button><button className="quiet" onClick={() => setActive("Workflows")}>View workflows</button></div>
-        <div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div><div className="hero-glyph">A</div>
-      </section>
-      <section className="section-head"><div><div className="eyebrow">YOUR COMMAND CANVAS</div><h2>{active === "Overview" ? "A clearer view of work." : active}</h2><p>Start with the essentials. Expand as your business grows.</p></div><div className="search"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a module..." /></div></section>
-      <section className="module-grid">{visible.map((m,i)=><article className="module-card" key={m.name}><div className="card-top"><div className="module-icon">{m.icon}</div><span className={m.status === "Foundation" ? "pill foundation" : "pill"}>{m.status}</span></div><div className="eyebrow">{m.tag}</div><h3>{m.name}</h3><p>{m.desc}</p><button className="card-link" onClick={() => setActive(m.name)}>Open workspace <span>↗</span></button></article>)}</section>
-      <footer><span>AKSYORA <b>·</b> BUILDING A BETTER WAY TO WORK</span><span>V0.1 FOUNDATION PREVIEW</span></footer>
+      {openPeople ? <PeopleWorkspace onBack={() => setActive("Modules")} /> : <>
+        <section className="hero">
+          <div className="eyebrow">ONE PLATFORM. EVERY BUSINESS.</div>
+          <h1>Good work starts<br/><em>with clarity.</em></h1>
+          <p>Your connected workspace for people, processes and better business decisions.</p>
+          <div className="hero-actions"><button className="primary" onClick={() => setActive("Modules")}>Explore modules <span>↗</span></button><button className="quiet" onClick={() => setActive("Workflows")}>View workflows</button></div>
+          <div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div><div className="hero-glyph">A</div>
+        </section>
+        <section className="section-head"><div><div className="eyebrow">YOUR COMMAND CANVAS</div><h2>{active === "Overview" ? "A clearer view of work." : active}</h2><p>Start with the essentials. Expand as your business grows.</p></div><div className="search"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a module..." /></div></section>
+        <section className="module-grid">{visible.map(m=><article className="module-card" key={m.name}><div className="card-top"><div className="module-icon">{m.icon}</div><span className={m.status === "In progress" ? "pill foundation" : "pill"}>{m.status}</span></div><div className="eyebrow">{m.tag}</div><h3>{m.name}</h3><p>{m.desc}</p><button className="card-link" onClick={() => setActive(m.name)}>Open workspace <span>↗</span></button></article>)}</section>
+      </>}
+      <footer><span>AKSYORA <b>·</b> BUILDING A BETTER WAY TO WORK</span><span>V0.2 HR WORKSPACE PREVIEW</span></footer>
     </main>
   </div>;
 }
