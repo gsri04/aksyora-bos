@@ -92,6 +92,28 @@ function PeopleWorkspace({ onBack }) {
   </div>;
 }
 
+
+function PlannedWorkspace({ name, onBack }) {
+  const module = modules.find(item => item.name === name);
+  return <section className="hr-workspace">
+    <div className="hr-heading">
+      <div>
+        <button className="back-link" onClick={onBack}>← Back to overview</button>
+        <div className="eyebrow">{module?.tag || "WORKSPACE"}</div>
+        <h2>{name}</h2>
+        <p>{module?.desc || "This workspace is part of the AKSYORA product roadmap."}</p>
+      </div>
+      <span className="demo-pill">ROADMAP PREVIEW</span>
+    </div>
+    <div className="hr-stat" style={{maxWidth:"560px", marginTop:"28px"}}>
+      <span>DEVELOPMENT STATUS</span>
+      <strong style={{fontSize:"22px"}}>Planned</strong>
+      <small>This area is not active yet. No business data is being processed here.</small>
+    </div>
+    <div className="demo-notice">AKSYORA is being built in phases. This preview intentionally avoids presenting unfinished features as live functionality.</div>
+  </section>;
+}
+
 export default function App() {
   const [active, setActive] = useState("Overview");
   const [query, setQuery] = useState("");
@@ -108,7 +130,7 @@ export default function App() {
     </aside>
     <main className="main">
       <header className="topbar"><span>Workspace / {active}</span><div className="top-right"><span className="status-dot"></span> Preview environment <div className="avatar small">S</div></div></header>
-      {openPeople ? <PeopleWorkspace onBack={() => setActive("Modules")} /> : <>
+      {openPeople ? <PeopleWorkspace onBack={() => setActive("Modules")} /> : modules.some(m => m.name === active) ? <PlannedWorkspace name={active} onBack={() => setActive("Overview")} /> : <>
         <section className="hero">
           <div className="eyebrow">ONE PLATFORM. EVERY BUSINESS.</div>
           <h1>Good work starts<br/><em>with clarity.</em></h1>
