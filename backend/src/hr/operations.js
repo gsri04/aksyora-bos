@@ -5,7 +5,11 @@ import { requireWorkspacePermission } from '../authz/permissions.js';
 
 const router = Router();
 router.use(authenticate);
-const isoDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const isoDate = (value) => {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
 const audit = (req, action, type, id) => pool.query(
   'INSERT INTO security_audit_events(workspace_id, actor_user_id, action, target_type, target_id) VALUES ($1,$2,$3,$4,$5)',
   [req.auth.workspaceId, req.auth.userId, action, type, String(id)]
