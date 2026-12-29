@@ -217,13 +217,32 @@ function splitCsvLine(line) {
 function AnalyticsWorkspace({ onBack }) {
   const [period, setPeriod] = useState("6 months");
   const [metric, setMetric] = useState("Revenue");
+  const [selectedRegion, setSelectedRegion] = useState("All regions");
+  const [selectedCategory, setSelectedCategory] = useState("All categories");
   const [importedMonths, setImportedMonths] = useDemoStorage("aksyora-demo-analytics-import-v1", null);
   const [importedBreakdowns, setImportedBreakdowns] = useDemoStorage("aksyora-demo-analytics-breakdowns-v1", null);
   const [importMessage, setImportMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const activeMonths = importedMonths && importedMonths.length ? importedMonths : sampleMonthly;
   const isImported = Boolean(importedMonths && importedMonths.length);
-  const visibleMonths = period === "3 months" ? activeMonths.slice(-3) : activeMonths.slice(-6);
+  const dimensionRows = importedBreakdowns?.transactions || [];
+  const regionOptions = [...new Set(dimensionRows.map(row => row.region).filter(Boolean))].sort();
+  const categoryOptions = [...new Set(dimensionRows.map(row => row.category).filter(Boolean))].sort();
+  const hasDimensionFilters = dimensionRows.length > 0;
+  const filteredTransactions = hasDimensionFilters ? dimensionRows.filter(row => (selectedRegion === "All regions" || row.region === selectedRegion) && (selectedCategory === "All categories" || row.category === selectedCategory)) : [];
+  const filteredMonthly = hasDimensionFilters ? (() => {
+    const grouped = new Map();
+    filteredTransactions.forEach(row => {
+      const current = grouped.get(row.month) || { month: row.month, revenue: 0, orders: 0, orderIds: new Set(), rowCount: 0 };
+      current.revenue += row.revenue;
+      current.rowCount += 1;
+      if (row.orderId) current.orderIds.add(row.orderId);
+      current.orders += row.explicitOrders || 0;
+      grouped.set(row.month, current);
+    });
+    return [...grouped.values()].map(row => ({ month: row.month, revenue: row.revenue, orders: row.hasExplicitOrders ? row.orders : row.orderIds.size || row.rowCount })).slice(-24);
+  })() : activeMonths;
+  const visibleMonths = period === "3 months" ? filteredMonthly.slice(-3) : filteredMonthly.slice(-6);
   const values = visibleMonths.map(item => metric === "Revenue" ? item.revenue : item.orders);
   const maxValue = Math.max(...values);
   const totalRevenue = visibleMonths.reduce((sum, item) => sum + item.revenue, 0);
@@ -249,6 +268,7 @@ function AnalyticsWorkspace({ onBack }) {
       const isDateColumn = ["date", "orderdate"].includes(headers[monthIndex]);
       if (monthIndex < 0 || revenueIndex < 0) throw new Error("Required columns not found. Include Month and Revenue. Orders is optional.");
       const grouped = new Map();
+      const transactionRows = [];
       const regionTotals = new Map();
       const categoryTotals = new Map();
       let totalProfit = 0;
@@ -268,6 +288,7 @@ function AnalyticsWorkspace({ onBack }) {
         const category = categoryIndex >= 0 ? (cells[categoryIndex] || "").trim() : "";
         if (region) regionTotals.set(region, (regionTotals.get(region) || 0) + revenue);
         if (category) categoryTotals.set(category, (categoryTotals.get(category) || 0) + revenue);
+        transactionRows.push({ month, region, category, revenue, orderId: orderIdIndex >= 0 ? (cells[orderIdIndex] || "").trim() : "", explicitOrders: ordersIndex >= 0 ? ordersRaw : 0, hasExplicitOrders: ordersIndex >= 0 });
         if (profitIndex >= 0) {
           const profit = Number(String(cells[profitIndex] || "").replace(/[₹,$\\s]/g, ""));
           if (Number.isFinite(profit) && cells[profitIndex] !== "") { totalProfit += profit; profitRows += 1; }
@@ -286,7 +307,8 @@ function AnalyticsWorkspace({ onBack }) {
       setImportedBreakdowns({
         regions: [...regionTotals.entries()].map(([name, revenue]) => ({ name, revenue })).sort((a,b) => b.revenue-a.revenue),
         categories: [...categoryTotals.entries()].map(([name, revenue]) => ({ name, revenue })).sort((a,b) => b.revenue-a.revenue),
-        totalProfit: profitRows ? totalProfit : null
+        totalProfit: profitRows ? totalProfit : null,
+        transactions: transactionRows
       });
       setPeriod(rows.length > 3 ? "6 months" : "3 months");
       setImportMessage("Imported " + rows.length + " reporting periods from " + file.name + ". Data is saved only in this browser.");
@@ -302,11 +324,12 @@ function AnalyticsWorkspace({ onBack }) {
     <div className="analytics-warning">ⓘ {isImported ? "Showing your imported CSV data. It is stored in this browser only and has not been uploaded to a cloud database." : "These figures are fictional examples. Import a CSV to view your own data. Nothing is sent to a server."}</div>
     <div className="analytics-import-panel"><div><div className="eyebrow">BRING YOUR DATA</div><h3>Import a CSV file</h3><p>Required columns: <b>Month</b> and <b>Revenue</b>. Optional: <b>Orders</b>. Rows with the same month are combined.</p></div><label className="analytics-upload">{busy ? "Reading file…" : "Choose CSV"}<input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={busy} /></label>{isImported && <button className="quiet analytics-reset" onClick={() => { setImportedMonths(null); setImportedBreakdowns(null); setImportMessage("Returned to illustrative sample data."); }}>Use sample data</button>}{importMessage && <div className="analytics-import-message">{importMessage}</div>}</div>
     <div className="analytics-controls"><div className="hr-tabs">{["3 months", "6 months"].map(value => <button key={value} className={period === value ? "hr-tab selected" : "hr-tab"} onClick={() => setPeriod(value)}>{value}</button>)}</div><span className="analytics-period">Reporting view · {period}</span></div>
+    {isImported && hasDimensionFilters && <div className="analytics-filter-row"><label>Region<select value={selectedRegion} onChange={e => setSelectedRegion(e.target.value)}><option>All regions</option>{regionOptions.map(value => <option key={value}>{value}</option>)}</select></label><label>Category<select value={selectedCategory} onChange={e => setSelectedCategory(e.target.value)}><option>All categories</option>{categoryOptions.map(value => <option key={value}>{value}</option>)}</select></label><button className="quiet" onClick={() => { setSelectedRegion("All regions"); setSelectedCategory("All categories"); }}>Clear filters</button></div>}
     <div className="hr-stats analytics-kpis">
       <div className="hr-stat"><span>REVENUE IN PERIOD</span><strong>{formatINR(totalRevenue)}</strong><small>{isImported ? "From imported CSV" : "Illustrative net sales"}</small></div>
       <div className="hr-stat"><span>ORDERS</span><strong>{totalOrders.toLocaleString("en-IN")}</strong><small>{isImported ? "From imported CSV" : "Sample completed orders"}</small></div>
       <div className="hr-stat"><span>AVERAGE ORDER VALUE</span><strong>{formatINR(averageOrder)}</strong><small>{isImported ? "Imported revenue ÷ orders" : "Revenue ÷ orders"}</small></div>
-      <div className="hr-stat"><span>ESTIMATED PROFIT</span><strong>{isImported && importedBreakdowns?.totalProfit != null ? formatINR(importedBreakdowns.totalProfit) : "—"}</strong><small>{isImported && importedBreakdowns?.totalProfit != null ? "From imported profit column" : "Import a profit column to calculate"}</small></div>
+      <div className="hr-stat"><span>ESTIMATED PROFIT</span><strong>{isImported && importedBreakdowns?.totalProfit != null ? formatINR(importedBreakdowns.totalProfit) : "—"}</strong><small>{isImported && importedBreakdowns?.totalProfit != null ? "Whole-file imported profit" : "Import a profit column to calculate"}</small></div>
     </div>
     <div className="analytics-grid">
       <div className="analytics-panel">
