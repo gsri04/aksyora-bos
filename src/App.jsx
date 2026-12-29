@@ -182,6 +182,61 @@ function WorkflowsWorkspace() {
   </section>;
 }
 
+
+const sampleMonthly = [
+  { month: "Jul", revenue: 420000, orders: 82 },
+  { month: "Aug", revenue: 510000, orders: 96 },
+  { month: "Sep", revenue: 465000, orders: 89 },
+  { month: "Oct", revenue: 590000, orders: 108 },
+  { month: "Nov", revenue: 640000, orders: 119 },
+  { month: "Dec", revenue: 720000, orders: 134 }
+];
+const sampleSegments = [
+  { name: "Technology", revenue: 980000, share: 31 },
+  { name: "Professional services", revenue: 760000, share: 24 },
+  { name: "Consumer goods", revenue: 690000, share: 22 },
+  { name: "Other", revenue: 730000, share: 23 }
+];
+function formatINR(value) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
+}
+function AnalyticsWorkspace({ onBack }) {
+  const [period, setPeriod] = useState("6 months");
+  const [metric, setMetric] = useState("Revenue");
+  const visibleMonths = period === "3 months" ? sampleMonthly.slice(-3) : sampleMonthly;
+  const values = visibleMonths.map(item => metric === "Revenue" ? item.revenue : item.orders);
+  const maxValue = Math.max(...values);
+  const totalRevenue = visibleMonths.reduce((sum, item) => sum + item.revenue, 0);
+  const totalOrders = visibleMonths.reduce((sum, item) => sum + item.orders, 0);
+  const averageOrder = Math.round(totalRevenue / Math.max(totalOrders, 1));
+  return <section className="hr-workspace analytics-workspace">
+    <div className="hr-heading"><div><button className="back-link" onClick={onBack}>← All modules</button><div className="eyebrow">BUSINESS INTELLIGENCE</div><h2>Business Analytics</h2><p>A decision workspace for tracking performance and spotting movement.</p></div><span className="demo-pill">ILLUSTRATIVE SAMPLE DATA</span></div>
+    <div className="analytics-warning">ⓘ These figures are fictional examples for the interface preview. No company data, live database, or external data source is connected.</div>
+    <div className="analytics-controls"><div className="hr-tabs">{["3 months", "6 months"].map(value => <button key={value} className={period === value ? "hr-tab selected" : "hr-tab"} onClick={() => setPeriod(value)}>{value}</button>)}</div><span className="analytics-period">Reporting view · {period}</span></div>
+    <div className="hr-stats analytics-kpis">
+      <div className="hr-stat"><span>REVENUE IN PERIOD</span><strong>{formatINR(totalRevenue)}</strong><small>Illustrative net sales</small></div>
+      <div className="hr-stat"><span>ORDERS</span><strong>{totalOrders.toLocaleString("en-IN")}</strong><small>Sample completed orders</small></div>
+      <div className="hr-stat"><span>AVERAGE ORDER VALUE</span><strong>{formatINR(averageOrder)}</strong><small>Revenue ÷ orders</small></div>
+    </div>
+    <div className="analytics-grid">
+      <div className="analytics-panel">
+        <div className="analytics-panel-head"><div><div className="eyebrow">PERFORMANCE TREND</div><h3>{metric} over time</h3></div><select value={metric} onChange={e => setMetric(e.target.value)}><option>Revenue</option><option>Orders</option></select></div>
+        <div className="analytics-chart" role="img" aria-label={metric + " sample trend for " + period}>
+          {visibleMonths.map(item => { const value = metric === "Revenue" ? item.revenue : item.orders; return <div className="chart-column" key={item.month}><strong>{metric === "Revenue" ? (value / 1000).toFixed(0) + "k" : value}</strong><div className="chart-track"><div className="chart-bar" style={{height: Math.max(8, value / maxValue * 100) + "%"}}></div></div><span>{item.month}</span></div>; })}
+        </div>
+        <p className="analytics-footnote">{metric === "Revenue" ? "Values shown in INR, rounded to thousands on the chart." : "Order counts by month."} Select a metric to change the chart.</p>
+      </div>
+      <div className="analytics-panel">
+        <div className="eyebrow">REVENUE MIX</div><h3>By business segment</h3>
+        <div className="segment-list">{sampleSegments.map(item => <div className="segment-row" key={item.name}><div className="segment-label"><b>{item.name}</b><span>{item.share}%</span></div><div className="segment-track"><div className="segment-fill" style={{width:item.share + "%"}}></div></div><small>{formatINR(item.revenue)}</small></div>)}</div>
+        <p className="analytics-footnote">Illustrative segment breakdown. Percentages are sample values.</p>
+      </div>
+    </div>
+    <div className="analytics-panel analytics-table-panel"><div className="eyebrow">MONTHLY DETAIL</div><h3>Performance register</h3><div className="table-wrap"><table><thead><tr><th>MONTH</th><th>REVENUE</th><th>ORDERS</th><th>AVG. ORDER VALUE</th></tr></thead><tbody>{visibleMonths.map(item => <tr key={item.month}><td><b>{item.month} 2026</b></td><td>{formatINR(item.revenue)}</td><td>{item.orders}</td><td>{formatINR(Math.round(item.revenue / item.orders))}</td></tr>)}</tbody></table></div></div>
+    <div className="demo-notice">Analytics preview only. Data import, custom datasets, filters by business unit, saved reports, and live refresh are not connected yet.</div>
+  </section>;
+}
+
 function SettingsWorkspace() {
   const [workspace, setWorkspace] = useDemoStorage("aksyora-demo-workspace-v1", { name: "Starter workspace", timezone: "Asia/Kolkata" });
   const [draft, setDraft] = useState(workspace.name);
@@ -218,7 +273,9 @@ export default function App() {
   const [active, setActive] = useState("Overview");
   const [query, setQuery] = useState("");
   const visible = useMemo(() => modules.filter(m => (m.name + m.desc).toLowerCase().includes(query.toLowerCase())), [query]);
-  const openPeople = active === "People & HR";\n  const openWorkflows = active === "Workflows";
+  const openPeople = active === "People & HR";
+  const openWorkflows = active === "Workflows";
+  const openAnalytics = active === "Business Analytics";
   return <div className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark">A</div><div><strong>AKSYORA</strong><small>BUSINESS OS</small></div></div>
@@ -230,7 +287,7 @@ export default function App() {
     </aside>
     <main className="main">
       <header className="topbar"><span>Workspace / {active}</span><div className="top-right"><span className="status-dot"></span> Preview environment <div className="avatar small">S</div></div></header>
-      {openPeople ? <PeopleWorkspace onBack={() => setActive("Modules")} /> : openWorkflows ? <WorkflowsWorkspace /> : active === "Settings" ? <SettingsWorkspace /> : modules.some(m => m.name === active) ? <PlannedWorkspace name={active} onBack={() => setActive("Overview")} /> : <>
+      {openPeople ? <PeopleWorkspace onBack={() => setActive("Modules")} /> : openWorkflows ? <WorkflowsWorkspace /> : openAnalytics ? <AnalyticsWorkspace onBack={() => setActive("Modules")} /> : active === "Settings" ? <SettingsWorkspace /> : modules.some(m => m.name === active) ? <PlannedWorkspace name={active} onBack={() => setActive("Overview")} /> : <>
         <section className="hero">
           <div className="eyebrow">ONE PLATFORM. EVERY BUSINESS.</div>
           <h1>Good work starts<br/><em>with clarity.</em></h1>
