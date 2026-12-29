@@ -1,34 +1,27 @@
 # AKSYORA
-## Business Operating System
 
 **One Platform. Every Business. Everything Connected.**
 
-AKSYORA is a vision for a unified, modular business operating system designed to connect people, processes, data, operations and business intelligence.
+AKSYORA is a modular business operating system concept. This repository now contains the first React/Vite frontend foundation: a responsive command-canvas dashboard and module navigation.
 
-### Core Modules
-- HR Management
-- Finance and Accounting
-- Business Operations
-- Business Analytics
-- Project Management
-- CRM and Sales
-- Workflow Automation
-- AI Business Intelligence
-- Employee Self-Service
-- Security and Administration
+## Run locally
 
-### Technology Direction
-- Frontend: React and TypeScript
-- Backend: Node.js and TypeScript
-- Database: PostgreSQL
-- Mobile: React Native
+```bash
+npm install
+npm run dev
+```
 
-### Development Status
-- Product blueprint: In progress
-- Architecture: In design
-- Source code: Not yet implemented
-- Testing: Not yet started
-- Deployment: Not yet started
+## Current implementation
 
-### Our Mission
-Build a secure, intelligent and scalable platform that helps businesses manage and grow from one connected workspace. 
+- React 18 + Vite application entry point
+- Responsive dark command-canvas interface
+- Overview navigation and searchable module cards
+- Initial module catalogue for People & HR, Business Analytics, Work Management, Operations, AI Command Centre, and Administration
+
+## Not implemented yet
+
+Authentication, role-based permissions, backend APIs, database persistence, tenant isolation, payroll calculations, live analytics, AI integrations, automated workflows, and production deployment. Module cards are currently a frontend preview, not functioning business modules.
+
+## Product direction
+
+Build securely in stages: establish the frontend foundation, add authentication and tenant boundaries, implement one end-to-end HR workflow, test it, then expand based on validated needs. Marketing claims must match tested functionality.
