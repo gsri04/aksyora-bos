@@ -116,36 +116,50 @@ function PlannedWorkspace({ name, onBack }) {
 
 
 
+const approvalStages = ["Manager review", "Department head review", "Final review"];
 const initialWorkflowItems = [
-  { id: "WF-001", title: "New equipment request", category: "Procurement", owner: "Mira Rao", detail: "Request for a replacement work laptop.", status: "Pending", created: "29 Dec 2026" },
-  { id: "WF-002", title: "Remote work request", category: "People", owner: "Kabir Shah", detail: "One-day remote work request.", status: "Approved", created: "28 Dec 2026" }
+  { id: "WF-001", title: "New equipment request", category: "Procurement", owner: "Mira Rao", detail: "Request for a replacement work laptop.", status: "Pending", stage: 0, created: "29 Dec 2026", history: [{ action: "Request submitted", actor: "Mira Rao", date: "29 Dec 2026" }] },
+  { id: "WF-002", title: "Remote work request", category: "People", owner: "Kabir Shah", detail: "One-day remote work request.", status: "Approved", stage: 3, created: "28 Dec 2026", history: [{ action: "Request submitted", actor: "Kabir Shah", date: "28 Dec 2026" }, { action: "Approved in demo", actor: "Workspace reviewer", date: "28 Dec 2026" }] }
 ];
 
 function WorkflowsWorkspace() {
-  const [items, setItems] = useDemoStorage("aksyora-demo-workflows-v1", initialWorkflowItems);
+  const [items, setItems] = useDemoStorage("aksyora-demo-workflows-v2", initialWorkflowItems);
   const [filter, setFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
+  const [expanded, setExpanded] = useState("");
   const [draft, setDraft] = useState({ title: "", category: "People", owner: "", detail: "" });
-  const [notice, setNotice] = useState("Demo only: workflow records are saved in this browser, not sent to a real approver.");
+  const [notice, setNotice] = useState("Demo only: approval stages and audit entries are simulated in this browser.");
+  const today = () => new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   const addRequest = (event) => {
     event.preventDefault();
     if (!draft.title.trim() || !draft.owner.trim()) return;
     const id = "WF-" + String(Date.now()).slice(-5);
-    setItems([{ ...draft, id, title: draft.title.trim(), owner: draft.owner.trim(), detail: draft.detail.trim(), status: "Pending", created: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) }, ...items]);
+    const date = today();
+    const record = { ...draft, id, title: draft.title.trim(), owner: draft.owner.trim(), detail: draft.detail.trim(), status: "Pending", stage: 0, created: date, history: [{ action: "Request submitted", actor: draft.owner.trim(), date }] };
+    setItems([record, ...items]);
     setDraft({ title: "", category: "People", owner: "", detail: "" });
     setShowForm(false);
-    setNotice("Request added to this browser demo. No notification was sent.");
+    setExpanded(id);
+    setNotice("Request added to the demo. No real approver was notified.");
   };
-  const decide = (id, status) => {
-    setItems(items.map(item => item.id === id ? { ...item, status } : item));
-    setNotice("Demo decision recorded as " + status + ". No real approval or notification occurred.");
+  const decide = (id, decision) => {
+    setItems(items.map(item => {
+      if (item.id !== id || item.status !== "Pending") return item;
+      const date = today();
+      const actor = "Demo reviewer";
+      if (decision === "Declined") return { ...item, status: "Declined", history: [...(item.history || []), { action: "Declined", actor, date }] };
+      const nextStage = (item.stage || 0) + 1;
+      const final = nextStage >= approvalStages.length;
+      return { ...item, stage: nextStage, status: final ? "Approved" : "Pending", history: [...(item.history || []), { action: final ? "Approved" : "Passed " + approvalStages[item.stage || 0], actor, date }] };
+    }));
+    setNotice(decision === "Declined" ? "Decline recorded in the local demo audit trail." : "Approval stage updated in the local demo audit trail.");
   };
   const shown = filter === "All" ? items : items.filter(item => item.status === filter);
   return <section className="hr-workspace">
-    <div className="hr-heading"><div><div className="eyebrow">PROCESS AUTOMATION</div><h2>Workflows</h2><p>Capture requests, review decisions and keep work moving.</p></div><span className="demo-pill">BROWSER DEMO · NO LIVE APPROVALS</span></div>
+    <div className="hr-heading"><div><div className="eyebrow">PROCESS AUTOMATION</div><h2>Workflows</h2><p>Track requests through a staged review and inspect their decision history.</p></div><span className="demo-pill">SIMULATED APPROVALS · LOCAL DATA</span></div>
     <div className="hr-stats">
       <div className="hr-stat"><span>TOTAL REQUESTS</span><strong>{items.length}</strong><small>In this browser demo</small></div>
-      <div className="hr-stat"><span>AWAITING REVIEW</span><strong>{items.filter(item => item.status === "Pending").length}</strong><small>Pending demo decisions</small></div>
+      <div className="hr-stat"><span>AWAITING REVIEW</span><strong>{items.filter(item => item.status === "Pending").length}</strong><small>Open demo requests</small></div>
       <div className="hr-stat"><span>COMPLETED</span><strong>{items.filter(item => item.status !== "Pending").length}</strong><small>Approved or declined</small></div>
     </div>
     <div className="hr-toolbar"><div className="hr-tabs">{["All", "Pending", "Approved", "Declined"].map(value => <button key={value} className={filter === value ? "hr-tab selected" : "hr-tab"} onClick={() => setFilter(value)}>{value}</button>)}</div><button className="primary" onClick={() => setShowForm(!showForm)}>{showForm ? "Close form" : "+ New request"}</button></div>
@@ -160,9 +174,11 @@ function WorkflowsWorkspace() {
       <div className="workflow-card-top"><span className="eyebrow">{item.category} · {item.id}</span><span className={item.status === "Approved" ? "active-status" : item.status === "Declined" ? "rejected-status" : "pending-status"}>{item.status}</span></div>
       <h3>{item.title}</h3><p>{item.detail || "No additional details provided."}</p>
       <div className="workflow-meta"><span>Requested by <b>{item.owner}</b></span><span>{item.created}</span></div>
-      {item.status === "Pending" && <div className="action-group workflow-actions"><button className="mini-action" onClick={() => decide(item.id, "Approved")}>Approve</button><button className="mini-action muted-action" onClick={() => decide(item.id, "Declined")}>Decline</button></div>}
+      {item.status === "Pending" && <div className="approval-progress"><span>Current stage</span><b>{approvalStages[item.stage || 0]}</b><div className="approval-steps">{approvalStages.map((stage, index) => <span key={stage} className={index <= (item.stage || 0) ? "step-done" : ""}>{index + 1}</span>)}</div><div className="action-group workflow-actions"><button className="mini-action" onClick={() => decide(item.id, "Approved")}>{(item.stage || 0) === approvalStages.length - 1 ? "Final approve" : "Approve stage"}</button><button className="mini-action muted-action" onClick={() => decide(item.id, "Declined")}>Decline</button></div></div>}
+      <button className="history-toggle" onClick={() => setExpanded(expanded === item.id ? "" : item.id)}>{expanded === item.id ? "Hide audit history ↑" : "View audit history ↓"}</button>
+      {expanded === item.id && <div className="audit-list">{(item.history || []).map((entry, index) => <div className="audit-entry" key={index}><span className="audit-marker"></span><div><b>{entry.action}</b><small>{entry.actor} · {entry.date}</small></div></div>)}</div>}
     </article>) : <div className="empty-state"><strong>No requests in this view</strong><p>Choose another filter or create a new request.</p></div>}</div>
-    <div className="demo-notice">ⓘ {notice} Workflow routing, approver identities, audit logs and email alerts are not connected yet.</div>
+    <div className="demo-notice">ⓘ {notice} Stage progression uses a shared demo reviewer, not real role-based routing. Audit entries are browser-editable and are not a compliance-grade record.</div>
   </section>;
 }
 
