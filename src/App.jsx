@@ -233,7 +233,7 @@ function AnalyticsWorkspace({ onBack }) {
   const filteredMonthly = hasDimensionFilters ? (() => {
     const grouped = new Map();
     filteredTransactions.forEach(row => {
-      const current = grouped.get(row.month) || { month: row.month, revenue: 0, orders: 0, orderIds: new Set(), rowCount: 0 };
+      const current = grouped.get(row.month) || { month: row.month, revenue: 0, orders: 0, orderIds: new Set(), rowCount: 0, hasExplicitOrders: row.hasExplicitOrders };
       current.revenue += row.revenue;
       current.rowCount += 1;
       if (row.orderId) current.orderIds.add(row.orderId);
@@ -304,6 +304,8 @@ function AnalyticsWorkspace({ onBack }) {
       })).filter(item => item.orders > 0).slice(-24);
       if (!rows.length) throw new Error("No usable rows found. Check that Month, Revenue and optional Orders contain valid values.");
       setImportedMonths(rows);
+      setSelectedRegion("All regions");
+      setSelectedCategory("All categories");
       setImportedBreakdowns({
         regions: [...regionTotals.entries()].map(([name, revenue]) => ({ name, revenue })).sort((a,b) => b.revenue-a.revenue),
         categories: [...categoryTotals.entries()].map(([name, revenue]) => ({ name, revenue })).sort((a,b) => b.revenue-a.revenue),
